@@ -61,6 +61,11 @@ policy errors:
 
 ![bpf-explorer tetragon policies page listing sample tracing policies](README/bpf-explorer-tetragon-policies.png)
 
+`utils` also lists the network interfaces on a node, as `ip link` shows them,
+with the XDP program attached to each one:
+
+![bpf-explorer net page listing a node's network interfaces, two of them with an XDP program attached](README/bpf-explorer-net.png)
+
 ## Quick start
 
 ### On a Linux host
