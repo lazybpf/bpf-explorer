@@ -76,3 +76,19 @@ func podReady(pod *corev1.Pod) bool {
 	}
 	return false
 }
+
+// PodCIDRs returns the pod ranges the controller manager assigned to a node:
+// its spec.podCIDRs. Empty when it assigns none (--allocate-node-cidrs=false).
+// It takes get on nodes, the UI's only cluster-scoped permission.
+func (k *Kubernetes) PodCIDRs(node string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	n, err := k.client.CoreV1().Nodes().Get(ctx, node, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	if len(n.Spec.PodCIDRs) == 0 && n.Spec.PodCIDR != "" {
+		return []string{n.Spec.PodCIDR}, nil
+	}
+	return n.Spec.PodCIDRs, nil
+}

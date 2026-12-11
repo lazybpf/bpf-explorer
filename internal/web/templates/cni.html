@@ -1,0 +1,36 @@
+{{define "content"}}
+{{template "nodebar" .}}
+{{template "utilnav" .}}
+
+<h2>cni <span class="name">{{.Node}}</span></h2>
+
+{{with .CNI}}
+{{with .Note}}<p class="warn">{{.}}</p>{{end}}
+{{range .Configs}}{{if .Differs}}<p class="warn">{{.File}} uses {{range $i, $c := .PodCidrs}}{{if $i}}, {{end}}{{$c}}{{end}}, but the node spec says {{range $i, $c := $.CNI.NodeCIDRs}}{{if $i}}, {{end}}{{$c}}{{end}}.</p>{{end}}{{end}}
+<div class="scroll fill">
+<table>
+  <thead><tr>
+    <th>Source</th>
+    <th title="Plugin types, in the order they run">Plugins</th>
+    <th title="Range that pod IPs are given out from">Pod CIDR</th>
+  </tr></thead>
+  <tbody>
+    <tr>
+      <td><span class="name" title="Assigned by the controller manager">node spec</span></td>
+      <td><span class="muted">-</span></td>
+      <td>{{if .NodeUnknown}}<span class="muted" title="{{.NodeUnknown}}">unknown</span>{{else}}{{range $i, $c := .NodeCIDRs}}{{if $i}}, {{end}}{{$c}}{{else}}<span class="muted" title="The controller manager assigns no range to this node">none</span>{{end}}{{end}}</td>
+    </tr>
+  {{range .Configs}}
+    <tr>
+      <td><span class="name" title="{{$.CNI.Dir}}/{{.File}}">{{.File}}</span>{{with .Network}} <span class="muted">{{.}}</span>{{end}}</td>
+      <td>{{range $i, $p := .Plugins}}{{if $i}}, {{end}}{{$p}}{{end}}</td>
+      <td>{{if .PodCidrs}}<span title="From {{.PodCidrSource}}">{{range $i, $c := .PodCidrs}}{{if $i}}, {{end}}{{$c}}{{end}}</span>{{else}}<span class="muted">unknown</span>{{end}}{{with .Error}} <span class="muted" title="{{.}}">(unreadable)</span>{{end}}</td>
+    </tr>
+  {{else}}
+    <tr><td colspan="3" class="muted">No CNI configs in {{.Dir}}.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{end}}
+{{end}}

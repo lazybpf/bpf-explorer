@@ -27,6 +27,7 @@ service BpfInspector {
   rpc ListTetragonPolicies(ListTetragonPoliciesRequest) returns (ListTetragonPoliciesResponse);
   rpc SetStats(SetStatsRequest) returns (StatsState);
   rpc ListNetDevices(ListNetDevicesRequest) returns (ListNetDevicesResponse);
+  rpc ListCNIConfigs(ListCNIConfigsRequest) returns (ListCNIConfigsResponse);
 }
 
 
@@ -649,4 +650,30 @@ message NetDevice {
 message XdpAttachment {
   string mode = 1;             // "xdp" (native), "xdpgeneric", "xdpoffload"
   uint32 prog_id = 2;
+}
+
+// ListCNIConfigs reads the node's CNI network configs (/etc/cni/net.d, through
+// pid 1's root) and, for the plugins it knows, the pod range the plugin hands
+// addresses out of. Only flannel is known so far: its range is in the
+// subnet.env file flannel writes. The node's spec.podCIDRs, the controller
+// manager's half of the comparison, is the UI's to fetch: the agent has no
+// Kubernetes API access.
+message ListCNIConfigsRequest {}
+
+message ListCNIConfigsResponse {
+  string dir = 1;              // the config directory, as the node names it
+  repeated CNIConfig configs = 2;
+  string note = 3;             // set when the agent read its own root, not pid 1's
+}
+
+// CNIConfig is one config file, in the lexical order runtimes load them in.
+message CNIConfig {
+  string file = 1;             // base name, e.g. "10-flannel.conflist"
+  string network = 2;          // its "name"
+  repeated string plugins = 3; // plugin types, in chain order
+  // The pod ranges the plugin allocates from, as networks ("10.244.0.0/24");
+  // empty when no plugin in the chain is one the agent knows how to ask.
+  repeated string pod_cidrs = 4;
+  string pod_cidr_source = 5;  // the file pod_cidrs was read from
+  string error = 6;            // why the file, or the plugin's state, could not be read
 }

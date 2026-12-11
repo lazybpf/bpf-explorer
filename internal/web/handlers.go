@@ -61,7 +61,7 @@ func New(disc discovery.Discoverer, hiddenLoaders map[uint32]bool, tetragonAddre
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range []string{"index", "node", "maps", "mapdump", "programs", "progdump",
-		"links", "loaders", "loader", "tracelog", "utilpid", "utilinode", "features", "net", "cgroups", "tetragon"} {
+		"links", "loaders", "loader", "tracelog", "utilpid", "utilinode", "features", "net", "cni", "cgroups", "tetragon"} {
 		t, err := template.New(name).Funcs(funcs).ParseFS(templatesFS,
 			"templates/layout.html", "templates/partials.html", "templates/"+name+".html")
 		if err != nil {
@@ -104,6 +104,7 @@ func (h *Handlers) Router() http.Handler {
 	mux.HandleFunc("GET /nodes/{node}/utils/node", h.nodeDetails)
 	mux.HandleFunc("GET /nodes/{node}/utils/features", h.features)
 	mux.HandleFunc("GET /nodes/{node}/utils/net", h.netDevices)
+	mux.HandleFunc("GET /nodes/{node}/utils/cni", h.cni)
 	mux.HandleFunc("GET /nodes/{node}/utils/pid", h.utilPID)
 	mux.HandleFunc("GET /nodes/{node}/utils/inode", h.utilInode)
 	mux.HandleFunc("GET /nodes/{node}/utils/tetragon", h.tetragonPolicies)
@@ -127,7 +128,7 @@ type pageData struct {
 	Node  string
 	Tab   string
 	// Util names the utility within the utils tab the way Tab names the tab:
-	// "node", "features", "net", "pid", "inode". Empty on every page outside that section.
+	// "node", "features", "net", "cni", "pid", "inode". Empty on every page outside that section.
 	Util     string
 	Err      string
 	Maps     []*pb.MapInfo
@@ -177,6 +178,8 @@ type pageData struct {
 	// NetDevices is the node's network interfaces, for the net page under
 	// utils: ip -d link show.
 	NetDevices *pb.ListNetDevicesResponse
+	// CNI is the node's CNI configs and pod ranges, for the cni page under utils.
+	CNI *cniView
 	// CgroupTree is the cgroups with BPF programs attached, for the cgroups
 	// tab: bpftool cgroup tree.
 	CgroupTree *cgroupTree

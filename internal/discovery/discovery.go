@@ -54,3 +54,10 @@ func ParseStatic(spec string) (*Static, error) {
 }
 
 func (s *Static) Endpoints() ([]Endpoint, error) { return s.endpoints, nil }
+
+// PodCIDRLister is a discoverer that can also say which pod ranges the
+// controller manager gave a node. Only Kubernetes is one: a static list has no
+// API server to ask.
+type PodCIDRLister interface {
+	PodCIDRs(node string) ([]string, error)
+}

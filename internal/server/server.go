@@ -514,3 +514,22 @@ func (s *Server) ListNetDevices(_ context.Context, _ *pb.ListNetDevicesRequest) 
 	}
 	return resp, nil
 }
+
+// ListCNIConfigs reports the node's CNI configs and, for the plugins the agent
+// knows, the pod range each allocates from. Unreadable files are carried on
+// their row rather than failing the call.
+func (s *Server) ListCNIConfigs(_ context.Context, _ *pb.ListCNIConfigsRequest) (*pb.ListCNIConfigsResponse, error) {
+	c := s.insp.ListCNIConfigs()
+	resp := &pb.ListCNIConfigsResponse{Dir: c.Dir, Note: c.Note}
+	for _, cfg := range c.Configs {
+		resp.Configs = append(resp.Configs, &pb.CNIConfig{
+			File:          cfg.File,
+			Network:       cfg.Network,
+			Plugins:       cfg.Plugins,
+			PodCidrs:      cfg.PodCIDRs,
+			PodCidrSource: cfg.PodCIDRSource,
+			Error:         cfg.Err,
+		})
+	}
+	return resp, nil
+}
