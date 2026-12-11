@@ -22,12 +22,12 @@ shows how the pieces fit together.
 
 ## What you get
 
-The `loaders` tab lists the processes that loaded links, programs and maps on
+The loaders tab lists the processes that loaded links, programs and maps on
 a node, with their memory and CPU use:
 
 ![bpf-explorer loaders tab listing systemd and Tetragon with the links, programs and maps each one loaded](README/bpf-explorer-loaders.png)
 
-The `links` tab lists the links on a node, the program each one attaches and
+The links tab lists the links on a node, the program each one attaches and
 where it is attached:
 
 ![bpf-explorer links tab listing Tetragon's kprobe and tracepoint links](README/bpf-explorer-links.png)
@@ -39,32 +39,37 @@ program, and that program references four maps:
 
 ![bpf-explorer loaders tab showing a link attached to the tg_kp_bprm_committing_creds program, which references four maps](README/bpf-explorer-loader-graph.png)
 
-The `programs` tab lists the programs on a node. Turn on run stats to see how
+The programs tab lists the programs on a node. Turn on run stats to see how
 many times each program ran and its average run time. They switch off after 10
 minutes:
 
 ![bpf-explorer programs tab listing Tetragon's programs with run counts, run time and average time per run](README/bpf-explorer-programs.png)
 
-Every program has an `xlated` tab. It shows the translated bytecode, the same
+Every program has an xlated tab. It shows the translated bytecode, the same
 disassembly as `bpftool prog dump xlated`. Map ids are links; calls to BPF
 helpers are highlighted:
 
 ![bpf-explorer xlated tab showing the translated eBPF bytecode of the tg_kp_bprm_committing_creds program](README/bpf-explorer-program-xlated.png)
 
 These are five views. There are more: maps and their contents, program details,
-the trace log for each node, and the `utils` tab. Run the tool to see
+the trace log for each node, and the utils tab. Run the tool to see
 them.
 
-If the node runs [Tetragon](https://tetragon.io), `utils` also lists its
+If the node runs [Tetragon](https://tetragon.io), utils also lists its
 tracing policies, with the same columns as `tetra tracingpolicy list` and any
 policy errors:
 
 ![bpf-explorer tetragon policies page listing sample tracing policies](README/bpf-explorer-tetragon-policies.png)
 
-`utils` also lists the network interfaces on a node, as `ip link` shows them,
+The utils tab also lists the network interfaces on a node, as `ip link` shows them,
 with the XDP program attached to each one:
 
 ![bpf-explorer net page listing a node's network interfaces, two of them with an XDP program attached](README/bpf-explorer-net.png)
+
+Switch on diagram to see the node's pods, their IPs and network
+namespaces, and how they connect to the node:
+
+![bpf-explorer net diagram showing three pods with their IPs and network namespaces, joined by veths to the cni0 bridge, next to the flannel.1 vxlan device and the enp0s5 uplink](README/bpf-explorer-net-diagram.png)
 
 ## Quick start
 
