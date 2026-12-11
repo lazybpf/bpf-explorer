@@ -51,6 +51,7 @@ func New(disc discovery.Discoverer, hiddenLoaders map[uint32]bool, tetragonAddre
 		"nodeLinkTitle": nodeLinkTitle, "loadedAt": loadedAt,
 		"sysctlText": sysctlText, "availableCount": availableCount, "featureHelp": featureHelp,
 		"attachedCount": attachedCount,
+		"xdpCount":      xdpCount,
 		"bytesIEC":      bytesIEC, "cpuTime": cpuTime, "cpuLimit": cpuLimit, "workingSet": workingSet, "processCPU": processCPU,
 		"statsOn": statsOn, "statsLocked": statsLocked, "statsBy": statsBy, "statsOffIn": statsOffIn,
 		"runTime": runTime, "avgRun": avgRun, "cpuPercent": cpuPercent,
@@ -60,7 +61,7 @@ func New(disc discovery.Discoverer, hiddenLoaders map[uint32]bool, tetragonAddre
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range []string{"index", "node", "maps", "mapdump", "programs", "progdump",
-		"links", "loaders", "loader", "tracelog", "utilpid", "utilinode", "features", "cgroups", "tetragon"} {
+		"links", "loaders", "loader", "tracelog", "utilpid", "utilinode", "features", "net", "cgroups", "tetragon"} {
 		t, err := template.New(name).Funcs(funcs).ParseFS(templatesFS,
 			"templates/layout.html", "templates/partials.html", "templates/"+name+".html")
 		if err != nil {
@@ -102,6 +103,7 @@ func (h *Handlers) Router() http.Handler {
 	mux.HandleFunc("GET /nodes/{node}/utils", h.utils)
 	mux.HandleFunc("GET /nodes/{node}/utils/node", h.nodeDetails)
 	mux.HandleFunc("GET /nodes/{node}/utils/features", h.features)
+	mux.HandleFunc("GET /nodes/{node}/utils/net", h.netDevices)
 	mux.HandleFunc("GET /nodes/{node}/utils/pid", h.utilPID)
 	mux.HandleFunc("GET /nodes/{node}/utils/inode", h.utilInode)
 	mux.HandleFunc("GET /nodes/{node}/utils/tetragon", h.tetragonPolicies)
@@ -125,7 +127,7 @@ type pageData struct {
 	Node  string
 	Tab   string
 	// Util names the utility within the utils tab the way Tab names the tab:
-	// "node", "features", "pid", "inode". Empty on every page outside that section.
+	// "node", "features", "net", "pid", "inode". Empty on every page outside that section.
 	Util     string
 	Err      string
 	Maps     []*pb.MapInfo
@@ -172,6 +174,9 @@ type pageData struct {
 	// Features is what the node's kernel supports for BPF, for the features
 	// page under utils: bpftool feature probe.
 	Features *pb.ProbeFeaturesResponse
+	// NetDevices is the node's network interfaces, for the net page under
+	// utils: ip -d link show.
+	NetDevices *pb.ListNetDevicesResponse
 	// CgroupTree is the cgroups with BPF programs attached, for the cgroups
 	// tab: bpftool cgroup tree.
 	CgroupTree *cgroupTree

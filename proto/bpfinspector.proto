@@ -26,6 +26,7 @@ service BpfInspector {
   rpc CgroupTree(CgroupTreeRequest) returns (CgroupTreeResponse);
   rpc ListTetragonPolicies(ListTetragonPoliciesRequest) returns (ListTetragonPoliciesResponse);
   rpc SetStats(SetStatsRequest) returns (StatsState);
+  rpc ListNetDevices(ListNetDevicesRequest) returns (ListNetDevicesResponse);
 }
 
 
@@ -609,3 +610,43 @@ message ListTetragonPoliciesRequest {
   string address = 1;
 }
 message ListTetragonPoliciesResponse { repeated TetragonPolicyInfo policies = 1; }
+
+// ListNetDevices is `ip -d link show` in the node's network namespace: each
+// interface's first two lines, its kind, and the XDP programs attached to it.
+// The agent's pod has a network namespace of its own, so the agent joins pid
+// 1's for the dump; that takes CAP_SYS_ADMIN, and without it the agent reports
+// its own interfaces and says so in note.
+message ListNetDevicesRequest {}
+
+message ListNetDevicesResponse {
+  repeated NetDevice devices = 1;
+  string note = 2;
+}
+
+// NetDevice is one interface, spelled as ip spells it.
+message NetDevice {
+  uint32 ifindex = 1;
+  string name = 2;
+  // What ip prints after the name's '@': a peer or lower device in the same
+  // namespace by name, one in another namespace as "if<index>" (that
+  // namespace's index), "NONE" for a tunnel without one; empty for none.
+  string link = 3;
+  // The ifindex behind link when it is a device in this list; 0 otherwise.
+  uint32 link_index = 4;
+  repeated string flags = 5;   // "BROADCAST", "UP", "LOWER_UP", "NO-CARRIER", ...
+  uint32 mtu = 6;
+  string qdisc = 7;
+  string master = 8;           // the bridge or bond it is enslaved to
+  string operstate = 9;        // "UP", "DOWN", "UNKNOWN", ...
+  string link_type = 10;       // "ether", "loopback", "none", ...
+  string address = 11;
+  string kind = 12;            // "veth", "bridge", "vxlan", ...; empty for a physical device
+  repeated XdpAttachment xdp = 13;
+}
+
+// XdpAttachment is the XDP program in one mode. A device has more than one
+// only when programs are attached in several modes at once.
+message XdpAttachment {
+  string mode = 1;             // "xdp" (native), "xdpgeneric", "xdpoffload"
+  uint32 prog_id = 2;
+}

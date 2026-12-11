@@ -33,6 +33,7 @@ const (
 	BpfInspector_CgroupTree_FullMethodName           = "/bpfinspector.v1.BpfInspector/CgroupTree"
 	BpfInspector_ListTetragonPolicies_FullMethodName = "/bpfinspector.v1.BpfInspector/ListTetragonPolicies"
 	BpfInspector_SetStats_FullMethodName             = "/bpfinspector.v1.BpfInspector/SetStats"
+	BpfInspector_ListNetDevices_FullMethodName       = "/bpfinspector.v1.BpfInspector/ListNetDevices"
 )
 
 // BpfInspectorClient is the client API for BpfInspector service.
@@ -61,6 +62,7 @@ type BpfInspectorClient interface {
 	CgroupTree(ctx context.Context, in *CgroupTreeRequest, opts ...grpc.CallOption) (*CgroupTreeResponse, error)
 	ListTetragonPolicies(ctx context.Context, in *ListTetragonPoliciesRequest, opts ...grpc.CallOption) (*ListTetragonPoliciesResponse, error)
 	SetStats(ctx context.Context, in *SetStatsRequest, opts ...grpc.CallOption) (*StatsState, error)
+	ListNetDevices(ctx context.Context, in *ListNetDevicesRequest, opts ...grpc.CallOption) (*ListNetDevicesResponse, error)
 }
 
 type bpfInspectorClient struct {
@@ -220,6 +222,16 @@ func (c *bpfInspectorClient) SetStats(ctx context.Context, in *SetStatsRequest, 
 	return out, nil
 }
 
+func (c *bpfInspectorClient) ListNetDevices(ctx context.Context, in *ListNetDevicesRequest, opts ...grpc.CallOption) (*ListNetDevicesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListNetDevicesResponse)
+	err := c.cc.Invoke(ctx, BpfInspector_ListNetDevices_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BpfInspectorServer is the server API for BpfInspector service.
 // All implementations must embed UnimplementedBpfInspectorServer
 // for forward compatibility.
@@ -246,6 +258,7 @@ type BpfInspectorServer interface {
 	CgroupTree(context.Context, *CgroupTreeRequest) (*CgroupTreeResponse, error)
 	ListTetragonPolicies(context.Context, *ListTetragonPoliciesRequest) (*ListTetragonPoliciesResponse, error)
 	SetStats(context.Context, *SetStatsRequest) (*StatsState, error)
+	ListNetDevices(context.Context, *ListNetDevicesRequest) (*ListNetDevicesResponse, error)
 	mustEmbedUnimplementedBpfInspectorServer()
 }
 
@@ -297,6 +310,9 @@ func (UnimplementedBpfInspectorServer) ListTetragonPolicies(context.Context, *Li
 }
 func (UnimplementedBpfInspectorServer) SetStats(context.Context, *SetStatsRequest) (*StatsState, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SetStats not implemented")
+}
+func (UnimplementedBpfInspectorServer) ListNetDevices(context.Context, *ListNetDevicesRequest) (*ListNetDevicesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListNetDevices not implemented")
 }
 func (UnimplementedBpfInspectorServer) mustEmbedUnimplementedBpfInspectorServer() {}
 func (UnimplementedBpfInspectorServer) testEmbeddedByValue()                      {}
@@ -564,6 +580,24 @@ func _BpfInspector_SetStats_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BpfInspector_ListNetDevices_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListNetDevicesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BpfInspectorServer).ListNetDevices(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BpfInspector_ListNetDevices_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BpfInspectorServer).ListNetDevices(ctx, req.(*ListNetDevicesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BpfInspector_ServiceDesc is the grpc.ServiceDesc for BpfInspector service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -622,6 +656,10 @@ var BpfInspector_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetStats",
 			Handler:    _BpfInspector_SetStats_Handler,
+		},
+		{
+			MethodName: "ListNetDevices",
+			Handler:    _BpfInspector_ListNetDevices_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

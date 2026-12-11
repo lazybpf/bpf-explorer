@@ -482,3 +482,35 @@ func (s *Server) ListLinks(_ context.Context, _ *pb.ListLinksRequest) (*pb.ListL
 	}
 	return resp, nil
 }
+
+// ListNetDevices lists the node's network interfaces as ip link does. A note
+// rather than an error says when they are the agent's own: the page is still
+// worth showing, and the note says what it shows.
+func (s *Server) ListNetDevices(_ context.Context, _ *pb.ListNetDevicesRequest) (*pb.ListNetDevicesResponse, error) {
+	nd, err := s.insp.ListNetDevices()
+	if err != nil {
+		return nil, status.Error(codes.Internal, err.Error())
+	}
+	resp := &pb.ListNetDevicesResponse{Note: nd.Note}
+	for _, d := range nd.Devices {
+		dev := &pb.NetDevice{
+			Ifindex:   d.Index,
+			Name:      d.Name,
+			Link:      d.Link,
+			LinkIndex: d.LinkIndex,
+			Flags:     d.Flags,
+			Mtu:       d.MTU,
+			Qdisc:     d.Qdisc,
+			Master:    d.Master,
+			Operstate: d.OperState,
+			LinkType:  d.LinkType,
+			Address:   d.Address,
+			Kind:      d.Kind,
+		}
+		for _, x := range d.XDP {
+			dev.Xdp = append(dev.Xdp, &pb.XdpAttachment{Mode: x.Mode, ProgId: x.ProgID})
+		}
+		resp.Devices = append(resp.Devices, dev)
+	}
+	return resp, nil
+}
