@@ -613,15 +613,43 @@ message ListTetragonPoliciesRequest {
 message ListTetragonPoliciesResponse { repeated TetragonPolicyInfo policies = 1; }
 
 // ListNetDevices is `ip -d link show` in the node's network namespace: each
-// interface's first two lines, its kind, and the XDP programs attached to it.
-// The agent's pod has a network namespace of its own, so the agent joins pid
-// 1's for the dump; that takes CAP_SYS_ADMIN, and without it the agent reports
-// its own interfaces and says so in note.
+// interface's first two lines, its kind, and the XDP programs attached to it,
+// plus `ip -br addr`'s addresses. The agent's pod has a network namespace of
+// its own, so the agent joins pid 1's for the dump; that takes CAP_SYS_ADMIN,
+// and without it the agent reports its own interfaces and says so in note.
+//
+// For a veth whose peer is in another namespace (a pod's eth0), the agent
+// also enters each namespace some process is in and reports the peer's name
+// and addresses, and the pod it belongs to. peers_note says how many it could
+// not follow.
+//
+// routes is the main routing table's unicast routes, IPv4 then IPv6, as ip
+// route prints them; multipath routes are left out. A route out a vxlan
+// device also names the host it is tunnelled to, read from the device's
+// neighbour and forwarding entries.
 message ListNetDevicesRequest {}
 
 message ListNetDevicesResponse {
   repeated NetDevice devices = 1;
   string note = 2;
+  string peers_note = 3;
+  repeated Route routes = 4;
+  // The inode of the network namespace devices were read in, and whether it
+  // is pid 1's - the node's. 0 when the agent could not read its own.
+  uint64 netns_inode = 5;
+  bool netns_host = 6;
+}
+
+// Route is one route of the main table.
+message Route {
+  string dst = 1;              // "10.244.1.0/24", or "default"
+  string gateway = 2;          // empty for a route straight out its device
+  string dev = 3;
+  uint32 dev_index = 4;
+  bool onlink = 5;
+  // For a route out a vxlan device: the IP of the host its packets are
+  // tunnelled to. Empty otherwise, or when the entries are missing.
+  string underlay = 6;
 }
 
 // NetDevice is one interface, spelled as ip spells it.
@@ -643,6 +671,33 @@ message NetDevice {
   string address = 11;
   string kind = 12;            // "veth", "bridge", "vxlan", ...; empty for a physical device
   repeated XdpAttachment xdp = 13;
+  repeated string addrs = 14;  // "10.244.0.1/24", IPv4 first
+  // A vxlan device's VNI and the device its packets leave by; zero and empty
+  // for any other kind.
+  uint32 vxlan_id = 15;
+  string vxlan_dev = 16;
+  // The far end of a veth whose peer is in another network namespace, when
+  // the agent could enter it; unset otherwise.
+  NetPeer peer = 17;
+}
+
+// NetPeer is the end of a veth in another network namespace, and what owns
+// that namespace: the lowest pid in it and, for a pod's, the pod - named from
+// the container runtime's annotations, so empty under a runtime the agent
+// does not know.
+message NetPeer {
+  string name = 1;             // "eth0"
+  uint32 ifindex = 2;          // in its own namespace
+  repeated string addrs = 3;
+  uint64 netns_inode = 4;
+  uint32 pid = 5;
+  string comm = 6;
+  string pod = 7;
+  string pod_namespace = 8;
+  string pod_uid = 9;
+  // The namespace's name in the node's /run/netns (`ip netns list`): a pod's
+  // is cni-<uuid>. Empty when it has none.
+  string netns_name = 10;
 }
 
 // XdpAttachment is the XDP program in one mode. A device has more than one

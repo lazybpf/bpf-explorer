@@ -491,7 +491,17 @@ func (s *Server) ListNetDevices(_ context.Context, _ *pb.ListNetDevicesRequest) 
 	if err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
-	resp := &pb.ListNetDevicesResponse{Note: nd.Note}
+	resp := &pb.ListNetDevicesResponse{Note: nd.Note, PeersNote: nd.PeersNote, NetnsInode: nd.NetNS, NetnsHost: nd.NetNSHost}
+	for _, r := range nd.Routes {
+		resp.Routes = append(resp.Routes, &pb.Route{
+			Dst:      r.Dst,
+			Gateway:  r.Gateway,
+			Dev:      r.Dev,
+			DevIndex: r.DevIndex,
+			Onlink:   r.OnLink,
+			Underlay: r.Underlay,
+		})
+	}
 	for _, d := range nd.Devices {
 		dev := &pb.NetDevice{
 			Ifindex:   d.Index,
@@ -506,6 +516,23 @@ func (s *Server) ListNetDevices(_ context.Context, _ *pb.ListNetDevicesRequest) 
 			LinkType:  d.LinkType,
 			Address:   d.Address,
 			Kind:      d.Kind,
+			Addrs:     d.Addrs,
+			VxlanId:   d.VXLANID,
+			VxlanDev:  d.VXLANDev,
+		}
+		if p := d.Peer; p != nil {
+			dev.Peer = &pb.NetPeer{
+				Name:         p.Name,
+				Ifindex:      p.Index,
+				Addrs:        p.Addrs,
+				NetnsInode:   p.NetNS,
+				NetnsName:    p.NetNSName,
+				Pid:          p.PID,
+				Comm:         p.Comm,
+				Pod:          p.Pod,
+				PodNamespace: p.PodNamespace,
+				PodUid:       p.PodUID,
+			}
 		}
 		for _, x := range d.XDP {
 			dev.Xdp = append(dev.Xdp, &pb.XdpAttachment{Mode: x.Mode, ProgId: x.ProgID})

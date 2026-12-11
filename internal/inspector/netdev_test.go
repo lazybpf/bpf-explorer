@@ -91,6 +91,16 @@ func TestParseLinkDump(t *testing.T) {
 			attr(unix.IFLA_LINK, u32b(6)),
 			attr(unix.IFLA_MASTER, u32b(99)),
 		),
+		newlink(9, unix.ARPHRD_ETHER, up,
+			attr(unix.IFLA_IFNAME, []byte("flannel.1\x00")),
+			attr(unix.IFLA_LINKINFO, cat(
+				attr(unix.IFLA_INFO_KIND, []byte("vxlan\x00")),
+				attr(unix.IFLA_INFO_DATA|unix.NLA_F_NESTED, cat(
+					attr(unix.IFLA_VXLAN_ID, u32b(1)),
+					attr(unix.IFLA_VXLAN_LINK, u32b(2)),
+				)),
+			)),
+		),
 		newlink(8, unix.ARPHRD_TUNNEL, unix.IFF_NOARP,
 			attr(unix.IFLA_IFNAME, []byte("tunl0\x00")),
 			attr(unix.IFLA_LINK, u32b(0)),
@@ -112,13 +122,50 @@ func TestParseLinkDump(t *testing.T) {
 			XDP: []XDPAttachment{{Mode: "xdp", ProgID: 42}}},
 		{Index: 3, Name: "cni0", Flags: upFlags, LinkType: "ether", Kind: "bridge"},
 		{Index: 6, Name: "veth4b42", Link: "if2", Flags: upFlags, Master: "cni0", LinkType: "ether", Kind: "veth",
-			XDP: []XDPAttachment{{Mode: "xdpgeneric", ProgID: 7}, {Mode: "xdp", ProgID: 8}}},
+			XDP:       []XDPAttachment{{Mode: "xdpgeneric", ProgID: 7}, {Mode: "xdp", ProgID: 8}},
+			peerIndex: 2},
 		{Index: 7, Name: "vethpeer", Link: "veth4b42", LinkIndex: 6, Flags: upFlags, Master: "if99", LinkType: "ether"},
+		{Index: 9, Name: "flannel.1", Flags: upFlags, LinkType: "ether", Kind: "vxlan", VXLANID: 1, VXLANDev: "eth0"},
 		{Index: 8, Name: "tunl0", Link: "NONE", Flags: []string{"NOARP"}, OperState: "DOWN",
 			LinkType: "ipip", Address: "0.0.0.0"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("parseLinkDump:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+// newaddr encodes an RTM_NEWADDR for one address.
+func newaddr(family, prefixLen uint8, index uint32, attrs ...[]byte) []byte {
+	hdr := make([]byte, unix.SizeofIfAddrmsg)
+	hdr[0], hdr[1] = family, prefixLen
+	binary.NativeEndian.PutUint32(hdr[4:], index)
+	return nlmsg(unix.RTM_NEWADDR, cat(hdr, cat(attrs...)))
+}
+
+// TestParseAddrDump covers what ip -br addr prints: an IPv4 address with its
+// prefix, a point-to-point one by its local end, and IPv6 after IPv4.
+func TestParseAddrDump(t *testing.T) {
+	dump := cat(
+		newaddr(unix.AF_INET, 24, 3,
+			attr(unix.IFA_ADDRESS, []byte{10, 244, 0, 1}),
+			attr(unix.IFA_LOCAL, []byte{10, 244, 0, 1})),
+		newaddr(unix.AF_INET, 32, 9,
+			attr(unix.IFA_ADDRESS, []byte{10, 0, 0, 2}),
+			attr(unix.IFA_LOCAL, []byte{10, 0, 0, 1})),
+		newaddr(unix.AF_INET6, 64, 3,
+			attr(unix.IFA_ADDRESS, []byte{0xfe, 0x80, 14: 0xe2, 15: 0xbc})),
+		nlmsg(unix.NLMSG_DONE, u32b(0)),
+	)
+	got, err := parseAddrDump(dump)
+	if err != nil {
+		t.Fatalf("parseAddrDump: %v", err)
+	}
+	want := map[uint32][]string{
+		3: {"10.244.0.1/24", "fe80::e2bc/64"},
+		9: {"10.0.0.1/32"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("parseAddrDump = %v, want %v", got, want)
 	}
 }
 

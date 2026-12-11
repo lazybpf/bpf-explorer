@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -37,6 +38,44 @@ type NetDevice struct {
 	Address   string
 	Kind      string // "veth", "bridge", "vxlan", ...; empty for a physical device
 	XDP       []XDPAttachment
+	// Addrs are the device's IP addresses as `ip -br addr` prints them,
+	// "10.244.0.1/24", IPv4 first. A point-to-point address is its local end
+	// only, where ip adds " peer <address>".
+	Addrs []string
+	// VXLANID and VXLANDev are a vxlan device's VNI and the device its packets
+	// leave by, as `ip -d link` prints "vxlan id 1 ... dev eth0". Zero and empty
+	// for any other kind, and VXLANDev empty for a vxlan bound to no device.
+	VXLANID  uint32
+	VXLANDev string
+	// Peer is the far end of a veth whose peer is in another network namespace
+	// - a pod's eth0 - when that namespace could be entered and the end found.
+	Peer *NetPeer
+
+	// peerIndex is the raw IFLA_LINK of a device whose link is in another
+	// namespace: the peer's index there. It is what Peer is matched on.
+	peerIndex uint32
+}
+
+// NetPeer is the end of a veth that lives in another network namespace, and
+// what that namespace belongs to.
+type NetPeer struct {
+	Name  string // "eth0"
+	Index uint32 // its index in its own namespace
+	Addrs []string
+	NetNS uint64 // the namespace's inode, as /proc/<pid>/ns/net names it
+	// NetNSName is the namespace's name in the node's /run/netns, as ip netns
+	// list shows it - cni-<uuid> for a pod - or empty when it has none.
+	NetNSName string
+	// PID and Comm are the lowest-numbered process in the namespace: for a pod,
+	// its sandbox's pause process.
+	PID  uint32
+	Comm string
+	// Pod, PodNamespace and PodUID name the Kubernetes pod the process belongs
+	// to, read off its cgroup and its container runtime's annotations. Empty
+	// for a namespace that is no pod's, and the name for a runtime not known.
+	Pod          string
+	PodNamespace string
+	PodUID       string
 }
 
 // XDPAttachment is one XDP program on a device. A device has one per mode, and
@@ -47,9 +86,16 @@ type XDPAttachment struct {
 }
 
 // NetDevices is the node's interfaces, and why they may be the agent's own.
+// PeersNote says why some veths have no Peer.
 type NetDevices struct {
 	Devices []NetDevice
-	Note    string
+	Routes  []Route
+	// NetNS is the inode of the namespace the devices were read in; 0 when
+	// the agent could not read even its own. NetNSHost says it is pid 1's.
+	NetNS     uint64
+	NetNSHost bool
+	Note      string
+	PeersNote string
 }
 
 // ListNetDevices lists the node's network interfaces. The agent's pod has a
@@ -62,14 +108,20 @@ func (i *Inspector) ListNetDevices() (NetDevices, error) {
 func listNetDevices(procRoot string) (NetDevices, error) {
 	var out NetDevices
 	var err error
-	read := func() { out.Devices, err = readNetDevices() }
+	read := func() {
+		if out.Devices, err = readNetDevices(); err == nil {
+			out.Routes, err = readRoutes(out.Devices)
+		}
+	}
 
 	self, okSelf := nsInode(filepath.Join(procRoot, "self"), "net")
 	init, okInit := nsInode(filepath.Join(procRoot, "1"), "net")
 	switch {
 	case okSelf && okInit && self != init:
+		out.NetNS, out.NetNSHost = init, true
 		if nsErr := runInNS(filepath.Join(procRoot, "1", "ns", "net"), unix.CLONE_NEWNET, read); nsErr != nil {
 			read()
+			out.NetNS, out.NetNSHost = self, false
 			out.Note = "The node's network namespace could not be entered (" + nsErr.Error() +
 				"), so these are the agent's own interfaces."
 		}
@@ -77,24 +129,88 @@ func listNetDevices(procRoot string) (NetDevices, error) {
 		// Reading pid 1's namespace link takes the same privilege as entering
 		// it, so an agent without it cannot tell whose interfaces it sees.
 		read()
+		out.NetNS = self
 		out.Note = "The agent cannot see pid 1's network namespace, so these may be its own interfaces rather than the node's."
 	default:
 		read()
+		if okSelf && okInit { // the agent shares pid 1's: a local run as root
+			out.NetNS, out.NetNSHost = self, true
+		}
 	}
 	if err != nil {
 		return NetDevices{}, err
+	}
+	// Peers are looked for only from the node's own namespace: from the
+	// agent's, the far end of its eth0 is the node, not a pod.
+	if out.Note == "" && okInit {
+		out.PeersNote = resolvePeers(procRoot, out.Devices, init)
 	}
 	return out, nil
 }
 
 // readNetDevices dumps the interfaces of the calling thread's network
-// namespace: RTM_GETLINK, which needs no privilege.
+// namespace and their addresses: RTM_GETLINK and RTM_GETADDR, which need no
+// privilege.
 func readNetDevices() ([]NetDevice, error) {
 	b, err := syscall.NetlinkRIB(unix.RTM_GETLINK, unix.AF_UNSPEC)
 	if err != nil {
 		return nil, fmt.Errorf("netlink RTM_GETLINK: %w", err)
 	}
-	return parseLinkDump(b)
+	devs, err := parseLinkDump(b)
+	if err != nil {
+		return nil, err
+	}
+	if b, err = syscall.NetlinkRIB(unix.RTM_GETADDR, unix.AF_UNSPEC); err != nil {
+		return nil, fmt.Errorf("netlink RTM_GETADDR: %w", err)
+	}
+	addrs, err := parseAddrDump(b)
+	if err != nil {
+		return nil, err
+	}
+	for i := range devs {
+		devs[i].Addrs = addrs[devs[i].Index]
+	}
+	return devs, nil
+}
+
+// parseAddrDump turns an address dump into each interface's addresses, in
+// the dump's order: the kernel walks IPv4 before IPv6, as ip -br addr shows.
+func parseAddrDump(b []byte) (map[uint32][]string, error) {
+	msgs, err := syscall.ParseNetlinkMessage(b)
+	if err != nil {
+		return nil, fmt.Errorf("parse netlink dump: %w", err)
+	}
+	out := map[uint32][]string{}
+	for _, m := range msgs {
+		if m.Header.Type == unix.NLMSG_ERROR && len(m.Data) >= 4 {
+			if errno := int32(binary.NativeEndian.Uint32(m.Data)); errno != 0 {
+				return nil, fmt.Errorf("netlink RTM_GETADDR: %w", syscall.Errno(-errno))
+			}
+		}
+		if m.Header.Type != unix.RTM_NEWADDR {
+			continue
+		}
+		// struct ifaddrmsg: family u8, prefixlen u8, flags u8, scope u8, index u32.
+		if len(m.Data) < unix.SizeofIfAddrmsg {
+			return nil, errors.New("netlink RTM_NEWADDR: short message")
+		}
+		prefixLen := int(m.Data[1])
+		index := binary.NativeEndian.Uint32(m.Data[4:])
+		attrs := parseAttrs(m.Data[unix.SizeofIfAddrmsg:])
+		// IFA_LOCAL is the address itself; IFA_ADDRESS is the far end on a
+		// point-to-point link and the same address everywhere else. IPv6
+		// sends only IFA_ADDRESS. ip prints IFA_LOCAL when there is one.
+		ip, ok := attrs[unix.IFA_LOCAL]
+		if !ok {
+			ip = attrs[unix.IFA_ADDRESS]
+		}
+		addr, ok := netip.AddrFromSlice(ip)
+		if !ok {
+			continue
+		}
+		out[index] = append(out[index], netip.PrefixFrom(addr, prefixLen).String())
+	}
+	return out, nil
 }
 
 // parseLinkDump turns a link dump into devices, then resolves the indexes the
@@ -107,6 +223,7 @@ func parseLinkDump(b []byte) ([]NetDevice, error) {
 	type raw struct {
 		hasLink, linkNetns bool
 		link, master       uint32
+		vxlanLink          uint32
 	}
 	var devs []NetDevice
 	var raws []raw
@@ -152,7 +269,13 @@ func parseLinkDump(b []byte) ([]NetDevice, error) {
 			case unix.IFLA_MASTER:
 				r.master = u32(v)
 			case unix.IFLA_LINKINFO:
-				d.Kind = cString(parseAttrs(v)[unix.IFLA_INFO_KIND])
+				info := parseAttrs(v)
+				d.Kind = cString(info[unix.IFLA_INFO_KIND])
+				if d.Kind == "vxlan" {
+					data := parseAttrs(info[unix.IFLA_INFO_DATA])
+					d.VXLANID = u32(data[unix.IFLA_VXLAN_ID])
+					r.vxlanLink = u32(data[unix.IFLA_VXLAN_LINK])
+				}
 			case unix.IFLA_XDP:
 				d.XDP = xdpAttachments(parseAttrs(v))
 			}
@@ -180,6 +303,7 @@ func parseLinkDump(b []byte) ([]NetDevice, error) {
 			d.Link = "NONE"
 		case r.linkNetns:
 			d.Link = fmt.Sprintf("if%d", r.link)
+			d.peerIndex = r.link
 		default:
 			d.Link = name(r.link)
 			if _, ok := names[r.link]; ok {
@@ -188,6 +312,9 @@ func parseLinkDump(b []byte) ([]NetDevice, error) {
 		}
 		if r.master != 0 {
 			d.Master = name(r.master)
+		}
+		if r.vxlanLink != 0 {
+			d.VXLANDev = name(r.vxlanLink)
 		}
 	}
 	return devs, nil

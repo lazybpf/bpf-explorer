@@ -6,10 +6,23 @@
 
 {{with .NetDevices}}
 {{with .Note}}<p class="warn">{{.}}</p>{{end}}
+{{/* GET, so either view can be linked to and reloaded. Unchecked sends no
+     view at all, which is the table. */}}
+<form class="controls" method="get" action="/nodes/{{$.Node}}/utils/net" data-autosubmit>
+  <label title="Show pods and their IPs, and how they connect to the node.">diagram <input type="checkbox" role="switch" name="view" value="diagram"{{if $.Mermaid}} checked{{end}}></label>
+  <button type="submit">apply</button>
+</form>
 <p class="muted">
   {{len .Devices}} interface{{if ne (len .Devices) 1}}s{{end}},
   {{xdpCount .Devices}} with XDP
 </p>
+{{if $.Mermaid}}
+{{with .PeersNote}}<p class="warn">{{.}}</p>{{end}}
+<pre class="mermaid">
+{{$.Mermaid}}
+</pre>
+{{template "mermaid"}}
+{{else}}
 <div class="scroll fill">
 <table>
   <thead><tr>
@@ -22,13 +35,14 @@
     <th>Qdisc</th>
     <th title="Bridge or bond this interface belongs to">Master</th>
     <th>Address</th>
+    <th title="IP addresses, IPv4 first">IP</th>
     <th title="XDP program attached to this interface, and its mode">XDP</th>
   </tr></thead>
   <tbody>
   {{range $d := .Devices}}
     <tr id="dev-{{.Ifindex}}">
       <td>{{.Ifindex}}</td>
-      <td><span class="name">{{.Name}}</span>{{with .Link}}<span class="muted">@{{if $d.LinkIndex}}<a href="#dev-{{$d.LinkIndex}}" title="Go to this interface">{{.}}</a>{{else}}{{.}}{{end}}</span>{{end}}</td>
+      <td><span class="name">{{.Name}}</span>{{with .Link}}<span class="muted"{{with $d.Peer}} title="{{.Name}} in {{with .Pod}}pod {{$d.Peer.PodNamespace}}/{{.}}{{else}}{{.Comm}}({{.Pid}}){{end}}"{{end}}>@{{if $d.LinkIndex}}<a href="#dev-{{$d.LinkIndex}}" title="Go to this interface">{{.}}</a>{{else}}{{.}}{{end}}</span>{{end}}</td>
       <td>{{with .Kind}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{.Operstate}}</td>
       <td>{{range $i, $f := .Flags}}{{if $i}},{{end}}{{$f}}{{end}}</td>
@@ -36,11 +50,13 @@
       <td>{{with .Qdisc}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{with .Master}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td><span class="muted">{{.LinkType}}</span> {{.Address}}</td>
+      <td>{{range $i, $a := .Addrs}}{{if $i}} {{end}}{{$a}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{range .Xdp}}<a href="/nodes/{{$.Node}}/programs/{{.ProgId}}" target="_blank" rel="noopener" title="Open the program (new tab)">{{.ProgId}}</a> <span class="muted">{{.Mode}}</span> {{else}}<span class="muted">-</span>{{end}}</td>
     </tr>
   {{end}}
   </tbody>
 </table>
 </div>
+{{end}}
 {{end}}
 {{end}}

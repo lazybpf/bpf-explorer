@@ -3711,10 +3711,20 @@ func (x *ListTetragonPoliciesResponse) GetPolicies() []*TetragonPolicyInfo {
 }
 
 // ListNetDevices is `ip -d link show` in the node's network namespace: each
-// interface's first two lines, its kind, and the XDP programs attached to it.
-// The agent's pod has a network namespace of its own, so the agent joins pid
-// 1's for the dump; that takes CAP_SYS_ADMIN, and without it the agent reports
-// its own interfaces and says so in note.
+// interface's first two lines, its kind, and the XDP programs attached to it,
+// plus `ip -br addr`'s addresses. The agent's pod has a network namespace of
+// its own, so the agent joins pid 1's for the dump; that takes CAP_SYS_ADMIN,
+// and without it the agent reports its own interfaces and says so in note.
+//
+// For a veth whose peer is in another namespace (a pod's eth0), the agent
+// also enters each namespace some process is in and reports the peer's name
+// and addresses, and the pod it belongs to. peers_note says how many it could
+// not follow.
+//
+// routes is the main routing table's unicast routes, IPv4 then IPv6, as ip
+// route prints them; multipath routes are left out. A route out a vxlan
+// device also names the host it is tunnelled to, read from the device's
+// neighbour and forwarding entries.
 type ListNetDevicesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -3752,9 +3762,15 @@ func (*ListNetDevicesRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListNetDevicesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Devices       []*NetDevice           `protobuf:"bytes,1,rep,name=devices,proto3" json:"devices,omitempty"`
-	Note          string                 `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Devices   []*NetDevice           `protobuf:"bytes,1,rep,name=devices,proto3" json:"devices,omitempty"`
+	Note      string                 `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	PeersNote string                 `protobuf:"bytes,3,opt,name=peers_note,json=peersNote,proto3" json:"peers_note,omitempty"`
+	Routes    []*Route               `protobuf:"bytes,4,rep,name=routes,proto3" json:"routes,omitempty"`
+	// The inode of the network namespace devices were read in, and whether it
+	// is pid 1's - the node's. 0 when the agent could not read its own.
+	NetnsInode    uint64 `protobuf:"varint,5,opt,name=netns_inode,json=netnsInode,proto3" json:"netns_inode,omitempty"`
+	NetnsHost     bool   `protobuf:"varint,6,opt,name=netns_host,json=netnsHost,proto3" json:"netns_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3803,6 +3819,121 @@ func (x *ListNetDevicesResponse) GetNote() string {
 	return ""
 }
 
+func (x *ListNetDevicesResponse) GetPeersNote() string {
+	if x != nil {
+		return x.PeersNote
+	}
+	return ""
+}
+
+func (x *ListNetDevicesResponse) GetRoutes() []*Route {
+	if x != nil {
+		return x.Routes
+	}
+	return nil
+}
+
+func (x *ListNetDevicesResponse) GetNetnsInode() uint64 {
+	if x != nil {
+		return x.NetnsInode
+	}
+	return 0
+}
+
+func (x *ListNetDevicesResponse) GetNetnsHost() bool {
+	if x != nil {
+		return x.NetnsHost
+	}
+	return false
+}
+
+// Route is one route of the main table.
+type Route struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Dst      string                 `protobuf:"bytes,1,opt,name=dst,proto3" json:"dst,omitempty"`         // "10.244.1.0/24", or "default"
+	Gateway  string                 `protobuf:"bytes,2,opt,name=gateway,proto3" json:"gateway,omitempty"` // empty for a route straight out its device
+	Dev      string                 `protobuf:"bytes,3,opt,name=dev,proto3" json:"dev,omitempty"`
+	DevIndex uint32                 `protobuf:"varint,4,opt,name=dev_index,json=devIndex,proto3" json:"dev_index,omitempty"`
+	Onlink   bool                   `protobuf:"varint,5,opt,name=onlink,proto3" json:"onlink,omitempty"`
+	// For a route out a vxlan device: the IP of the host its packets are
+	// tunnelled to. Empty otherwise, or when the entries are missing.
+	Underlay      string `protobuf:"bytes,6,opt,name=underlay,proto3" json:"underlay,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Route) Reset() {
+	*x = Route{}
+	mi := &file_proto_bpfinspector_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Route) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Route) ProtoMessage() {}
+
+func (x *Route) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_bpfinspector_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Route.ProtoReflect.Descriptor instead.
+func (*Route) Descriptor() ([]byte, []int) {
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *Route) GetDst() string {
+	if x != nil {
+		return x.Dst
+	}
+	return ""
+}
+
+func (x *Route) GetGateway() string {
+	if x != nil {
+		return x.Gateway
+	}
+	return ""
+}
+
+func (x *Route) GetDev() string {
+	if x != nil {
+		return x.Dev
+	}
+	return ""
+}
+
+func (x *Route) GetDevIndex() uint32 {
+	if x != nil {
+		return x.DevIndex
+	}
+	return 0
+}
+
+func (x *Route) GetOnlink() bool {
+	if x != nil {
+		return x.Onlink
+	}
+	return false
+}
+
+func (x *Route) GetUnderlay() string {
+	if x != nil {
+		return x.Underlay
+	}
+	return ""
+}
+
 // NetDevice is one interface, spelled as ip spells it.
 type NetDevice struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -3813,23 +3944,31 @@ type NetDevice struct {
 	// namespace's index), "NONE" for a tunnel without one; empty for none.
 	Link string `protobuf:"bytes,3,opt,name=link,proto3" json:"link,omitempty"`
 	// The ifindex behind link when it is a device in this list; 0 otherwise.
-	LinkIndex     uint32           `protobuf:"varint,4,opt,name=link_index,json=linkIndex,proto3" json:"link_index,omitempty"`
-	Flags         []string         `protobuf:"bytes,5,rep,name=flags,proto3" json:"flags,omitempty"` // "BROADCAST", "UP", "LOWER_UP", "NO-CARRIER", ...
-	Mtu           uint32           `protobuf:"varint,6,opt,name=mtu,proto3" json:"mtu,omitempty"`
-	Qdisc         string           `protobuf:"bytes,7,opt,name=qdisc,proto3" json:"qdisc,omitempty"`
-	Master        string           `protobuf:"bytes,8,opt,name=master,proto3" json:"master,omitempty"`                      // the bridge or bond it is enslaved to
-	Operstate     string           `protobuf:"bytes,9,opt,name=operstate,proto3" json:"operstate,omitempty"`                // "UP", "DOWN", "UNKNOWN", ...
-	LinkType      string           `protobuf:"bytes,10,opt,name=link_type,json=linkType,proto3" json:"link_type,omitempty"` // "ether", "loopback", "none", ...
-	Address       string           `protobuf:"bytes,11,opt,name=address,proto3" json:"address,omitempty"`
-	Kind          string           `protobuf:"bytes,12,opt,name=kind,proto3" json:"kind,omitempty"` // "veth", "bridge", "vxlan", ...; empty for a physical device
-	Xdp           []*XdpAttachment `protobuf:"bytes,13,rep,name=xdp,proto3" json:"xdp,omitempty"`
+	LinkIndex uint32           `protobuf:"varint,4,opt,name=link_index,json=linkIndex,proto3" json:"link_index,omitempty"`
+	Flags     []string         `protobuf:"bytes,5,rep,name=flags,proto3" json:"flags,omitempty"` // "BROADCAST", "UP", "LOWER_UP", "NO-CARRIER", ...
+	Mtu       uint32           `protobuf:"varint,6,opt,name=mtu,proto3" json:"mtu,omitempty"`
+	Qdisc     string           `protobuf:"bytes,7,opt,name=qdisc,proto3" json:"qdisc,omitempty"`
+	Master    string           `protobuf:"bytes,8,opt,name=master,proto3" json:"master,omitempty"`                      // the bridge or bond it is enslaved to
+	Operstate string           `protobuf:"bytes,9,opt,name=operstate,proto3" json:"operstate,omitempty"`                // "UP", "DOWN", "UNKNOWN", ...
+	LinkType  string           `protobuf:"bytes,10,opt,name=link_type,json=linkType,proto3" json:"link_type,omitempty"` // "ether", "loopback", "none", ...
+	Address   string           `protobuf:"bytes,11,opt,name=address,proto3" json:"address,omitempty"`
+	Kind      string           `protobuf:"bytes,12,opt,name=kind,proto3" json:"kind,omitempty"` // "veth", "bridge", "vxlan", ...; empty for a physical device
+	Xdp       []*XdpAttachment `protobuf:"bytes,13,rep,name=xdp,proto3" json:"xdp,omitempty"`
+	Addrs     []string         `protobuf:"bytes,14,rep,name=addrs,proto3" json:"addrs,omitempty"` // "10.244.0.1/24", IPv4 first
+	// A vxlan device's VNI and the device its packets leave by; zero and empty
+	// for any other kind.
+	VxlanId  uint32 `protobuf:"varint,15,opt,name=vxlan_id,json=vxlanId,proto3" json:"vxlan_id,omitempty"`
+	VxlanDev string `protobuf:"bytes,16,opt,name=vxlan_dev,json=vxlanDev,proto3" json:"vxlan_dev,omitempty"`
+	// The far end of a veth whose peer is in another network namespace, when
+	// the agent could enter it; unset otherwise.
+	Peer          *NetPeer `protobuf:"bytes,17,opt,name=peer,proto3" json:"peer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NetDevice) Reset() {
 	*x = NetDevice{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[51]
+	mi := &file_proto_bpfinspector_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3841,7 +3980,7 @@ func (x *NetDevice) String() string {
 func (*NetDevice) ProtoMessage() {}
 
 func (x *NetDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[51]
+	mi := &file_proto_bpfinspector_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3854,7 +3993,7 @@ func (x *NetDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetDevice.ProtoReflect.Descriptor instead.
 func (*NetDevice) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{51}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *NetDevice) GetIfindex() uint32 {
@@ -3948,6 +4087,156 @@ func (x *NetDevice) GetXdp() []*XdpAttachment {
 	return nil
 }
 
+func (x *NetDevice) GetAddrs() []string {
+	if x != nil {
+		return x.Addrs
+	}
+	return nil
+}
+
+func (x *NetDevice) GetVxlanId() uint32 {
+	if x != nil {
+		return x.VxlanId
+	}
+	return 0
+}
+
+func (x *NetDevice) GetVxlanDev() string {
+	if x != nil {
+		return x.VxlanDev
+	}
+	return ""
+}
+
+func (x *NetDevice) GetPeer() *NetPeer {
+	if x != nil {
+		return x.Peer
+	}
+	return nil
+}
+
+// NetPeer is the end of a veth in another network namespace, and what owns
+// that namespace: the lowest pid in it and, for a pod's, the pod - named from
+// the container runtime's annotations, so empty under a runtime the agent
+// does not know.
+type NetPeer struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`        // "eth0"
+	Ifindex      uint32                 `protobuf:"varint,2,opt,name=ifindex,proto3" json:"ifindex,omitempty"` // in its own namespace
+	Addrs        []string               `protobuf:"bytes,3,rep,name=addrs,proto3" json:"addrs,omitempty"`
+	NetnsInode   uint64                 `protobuf:"varint,4,opt,name=netns_inode,json=netnsInode,proto3" json:"netns_inode,omitempty"`
+	Pid          uint32                 `protobuf:"varint,5,opt,name=pid,proto3" json:"pid,omitempty"`
+	Comm         string                 `protobuf:"bytes,6,opt,name=comm,proto3" json:"comm,omitempty"`
+	Pod          string                 `protobuf:"bytes,7,opt,name=pod,proto3" json:"pod,omitempty"`
+	PodNamespace string                 `protobuf:"bytes,8,opt,name=pod_namespace,json=podNamespace,proto3" json:"pod_namespace,omitempty"`
+	PodUid       string                 `protobuf:"bytes,9,opt,name=pod_uid,json=podUid,proto3" json:"pod_uid,omitempty"`
+	// The namespace's name in the node's /run/netns (`ip netns list`): a pod's
+	// is cni-<uuid>. Empty when it has none.
+	NetnsName     string `protobuf:"bytes,10,opt,name=netns_name,json=netnsName,proto3" json:"netns_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NetPeer) Reset() {
+	*x = NetPeer{}
+	mi := &file_proto_bpfinspector_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NetPeer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NetPeer) ProtoMessage() {}
+
+func (x *NetPeer) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_bpfinspector_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NetPeer.ProtoReflect.Descriptor instead.
+func (*NetPeer) Descriptor() ([]byte, []int) {
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *NetPeer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *NetPeer) GetIfindex() uint32 {
+	if x != nil {
+		return x.Ifindex
+	}
+	return 0
+}
+
+func (x *NetPeer) GetAddrs() []string {
+	if x != nil {
+		return x.Addrs
+	}
+	return nil
+}
+
+func (x *NetPeer) GetNetnsInode() uint64 {
+	if x != nil {
+		return x.NetnsInode
+	}
+	return 0
+}
+
+func (x *NetPeer) GetPid() uint32 {
+	if x != nil {
+		return x.Pid
+	}
+	return 0
+}
+
+func (x *NetPeer) GetComm() string {
+	if x != nil {
+		return x.Comm
+	}
+	return ""
+}
+
+func (x *NetPeer) GetPod() string {
+	if x != nil {
+		return x.Pod
+	}
+	return ""
+}
+
+func (x *NetPeer) GetPodNamespace() string {
+	if x != nil {
+		return x.PodNamespace
+	}
+	return ""
+}
+
+func (x *NetPeer) GetPodUid() string {
+	if x != nil {
+		return x.PodUid
+	}
+	return ""
+}
+
+func (x *NetPeer) GetNetnsName() string {
+	if x != nil {
+		return x.NetnsName
+	}
+	return ""
+}
+
 // XdpAttachment is the XDP program in one mode. A device has more than one
 // only when programs are attached in several modes at once.
 type XdpAttachment struct {
@@ -3960,7 +4249,7 @@ type XdpAttachment struct {
 
 func (x *XdpAttachment) Reset() {
 	*x = XdpAttachment{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[52]
+	mi := &file_proto_bpfinspector_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3972,7 +4261,7 @@ func (x *XdpAttachment) String() string {
 func (*XdpAttachment) ProtoMessage() {}
 
 func (x *XdpAttachment) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[52]
+	mi := &file_proto_bpfinspector_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3985,7 +4274,7 @@ func (x *XdpAttachment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use XdpAttachment.ProtoReflect.Descriptor instead.
 func (*XdpAttachment) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{52}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *XdpAttachment) GetMode() string {
@@ -4016,7 +4305,7 @@ type ListCNIConfigsRequest struct {
 
 func (x *ListCNIConfigsRequest) Reset() {
 	*x = ListCNIConfigsRequest{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[53]
+	mi := &file_proto_bpfinspector_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4028,7 +4317,7 @@ func (x *ListCNIConfigsRequest) String() string {
 func (*ListCNIConfigsRequest) ProtoMessage() {}
 
 func (x *ListCNIConfigsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[53]
+	mi := &file_proto_bpfinspector_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4041,7 +4330,7 @@ func (x *ListCNIConfigsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCNIConfigsRequest.ProtoReflect.Descriptor instead.
 func (*ListCNIConfigsRequest) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{53}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{55}
 }
 
 type ListCNIConfigsResponse struct {
@@ -4055,7 +4344,7 @@ type ListCNIConfigsResponse struct {
 
 func (x *ListCNIConfigsResponse) Reset() {
 	*x = ListCNIConfigsResponse{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[54]
+	mi := &file_proto_bpfinspector_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4067,7 +4356,7 @@ func (x *ListCNIConfigsResponse) String() string {
 func (*ListCNIConfigsResponse) ProtoMessage() {}
 
 func (x *ListCNIConfigsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[54]
+	mi := &file_proto_bpfinspector_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4080,7 +4369,7 @@ func (x *ListCNIConfigsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCNIConfigsResponse.ProtoReflect.Descriptor instead.
 func (*ListCNIConfigsResponse) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{54}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListCNIConfigsResponse) GetDir() string {
@@ -4121,7 +4410,7 @@ type CNIConfig struct {
 
 func (x *CNIConfig) Reset() {
 	*x = CNIConfig{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[55]
+	mi := &file_proto_bpfinspector_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4133,7 +4422,7 @@ func (x *CNIConfig) String() string {
 func (*CNIConfig) ProtoMessage() {}
 
 func (x *CNIConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[55]
+	mi := &file_proto_bpfinspector_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4146,7 +4435,7 @@ func (x *CNIConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CNIConfig.ProtoReflect.Descriptor instead.
 func (*CNIConfig) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{55}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CNIConfig) GetFile() string {
@@ -4490,10 +4779,24 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\"_\n" +
 	"\x1cListTetragonPoliciesResponse\x12?\n" +
 	"\bpolicies\x18\x01 \x03(\v2#.bpfinspector.v1.TetragonPolicyInfoR\bpolicies\"\x17\n" +
-	"\x15ListNetDevicesRequest\"b\n" +
+	"\x15ListNetDevicesRequest\"\xf1\x01\n" +
 	"\x16ListNetDevicesResponse\x124\n" +
 	"\adevices\x18\x01 \x03(\v2\x1a.bpfinspector.v1.NetDeviceR\adevices\x12\x12\n" +
-	"\x04note\x18\x02 \x01(\tR\x04note\"\xdd\x02\n" +
+	"\x04note\x18\x02 \x01(\tR\x04note\x12\x1d\n" +
+	"\n" +
+	"peers_note\x18\x03 \x01(\tR\tpeersNote\x12.\n" +
+	"\x06routes\x18\x04 \x03(\v2\x16.bpfinspector.v1.RouteR\x06routes\x12\x1f\n" +
+	"\vnetns_inode\x18\x05 \x01(\x04R\n" +
+	"netnsInode\x12\x1d\n" +
+	"\n" +
+	"netns_host\x18\x06 \x01(\bR\tnetnsHost\"\x96\x01\n" +
+	"\x05Route\x12\x10\n" +
+	"\x03dst\x18\x01 \x01(\tR\x03dst\x12\x18\n" +
+	"\agateway\x18\x02 \x01(\tR\agateway\x12\x10\n" +
+	"\x03dev\x18\x03 \x01(\tR\x03dev\x12\x1b\n" +
+	"\tdev_index\x18\x04 \x01(\rR\bdevIndex\x12\x16\n" +
+	"\x06onlink\x18\x05 \x01(\bR\x06onlink\x12\x1a\n" +
+	"\bunderlay\x18\x06 \x01(\tR\bunderlay\"\xd9\x03\n" +
 	"\tNetDevice\x12\x18\n" +
 	"\aifindex\x18\x01 \x01(\rR\aifindex\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -4509,7 +4812,25 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	" \x01(\tR\blinkType\x12\x18\n" +
 	"\aaddress\x18\v \x01(\tR\aaddress\x12\x12\n" +
 	"\x04kind\x18\f \x01(\tR\x04kind\x120\n" +
-	"\x03xdp\x18\r \x03(\v2\x1e.bpfinspector.v1.XdpAttachmentR\x03xdp\"<\n" +
+	"\x03xdp\x18\r \x03(\v2\x1e.bpfinspector.v1.XdpAttachmentR\x03xdp\x12\x14\n" +
+	"\x05addrs\x18\x0e \x03(\tR\x05addrs\x12\x19\n" +
+	"\bvxlan_id\x18\x0f \x01(\rR\avxlanId\x12\x1b\n" +
+	"\tvxlan_dev\x18\x10 \x01(\tR\bvxlanDev\x12,\n" +
+	"\x04peer\x18\x11 \x01(\v2\x18.bpfinspector.v1.NetPeerR\x04peer\"\x83\x02\n" +
+	"\aNetPeer\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aifindex\x18\x02 \x01(\rR\aifindex\x12\x14\n" +
+	"\x05addrs\x18\x03 \x03(\tR\x05addrs\x12\x1f\n" +
+	"\vnetns_inode\x18\x04 \x01(\x04R\n" +
+	"netnsInode\x12\x10\n" +
+	"\x03pid\x18\x05 \x01(\rR\x03pid\x12\x12\n" +
+	"\x04comm\x18\x06 \x01(\tR\x04comm\x12\x10\n" +
+	"\x03pod\x18\a \x01(\tR\x03pod\x12#\n" +
+	"\rpod_namespace\x18\b \x01(\tR\fpodNamespace\x12\x17\n" +
+	"\apod_uid\x18\t \x01(\tR\x06podUid\x12\x1d\n" +
+	"\n" +
+	"netns_name\x18\n" +
+	" \x01(\tR\tnetnsName\"<\n" +
 	"\rXdpAttachment\x12\x12\n" +
 	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x17\n" +
 	"\aprog_id\x18\x02 \x01(\rR\x06progId\"\x17\n" +
@@ -4556,7 +4877,7 @@ func file_proto_bpfinspector_proto_rawDescGZIP() []byte {
 	return file_proto_bpfinspector_proto_rawDescData
 }
 
-var file_proto_bpfinspector_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_proto_bpfinspector_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_proto_bpfinspector_proto_goTypes = []any{
 	(*MapInfo)(nil),                      // 0: bpfinspector.v1.MapInfo
 	(*ListMapsRequest)(nil),              // 1: bpfinspector.v1.ListMapsRequest
@@ -4609,12 +4930,14 @@ var file_proto_bpfinspector_proto_goTypes = []any{
 	(*ListTetragonPoliciesResponse)(nil), // 48: bpfinspector.v1.ListTetragonPoliciesResponse
 	(*ListNetDevicesRequest)(nil),        // 49: bpfinspector.v1.ListNetDevicesRequest
 	(*ListNetDevicesResponse)(nil),       // 50: bpfinspector.v1.ListNetDevicesResponse
-	(*NetDevice)(nil),                    // 51: bpfinspector.v1.NetDevice
-	(*XdpAttachment)(nil),                // 52: bpfinspector.v1.XdpAttachment
-	(*ListCNIConfigsRequest)(nil),        // 53: bpfinspector.v1.ListCNIConfigsRequest
-	(*ListCNIConfigsResponse)(nil),       // 54: bpfinspector.v1.ListCNIConfigsResponse
-	(*CNIConfig)(nil),                    // 55: bpfinspector.v1.CNIConfig
-	nil,                                  // 56: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
+	(*Route)(nil),                        // 51: bpfinspector.v1.Route
+	(*NetDevice)(nil),                    // 52: bpfinspector.v1.NetDevice
+	(*NetPeer)(nil),                      // 53: bpfinspector.v1.NetPeer
+	(*XdpAttachment)(nil),                // 54: bpfinspector.v1.XdpAttachment
+	(*ListCNIConfigsRequest)(nil),        // 55: bpfinspector.v1.ListCNIConfigsRequest
+	(*ListCNIConfigsResponse)(nil),       // 56: bpfinspector.v1.ListCNIConfigsResponse
+	(*CNIConfig)(nil),                    // 57: bpfinspector.v1.CNIConfig
+	nil,                                  // 58: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
 }
 var file_proto_bpfinspector_proto_depIdxs = []int32{
 	6,  // 0: bpfinspector.v1.MapInfo.pids:type_name -> bpfinspector.v1.ProcessRef
@@ -4631,7 +4954,7 @@ var file_proto_bpfinspector_proto_depIdxs = []int32{
 	21, // 11: bpfinspector.v1.ResolveInodeResponse.walk:type_name -> bpfinspector.v1.WalkStats
 	36, // 12: bpfinspector.v1.DescribeProcessResponse.namespaces:type_name -> bpfinspector.v1.Namespace
 	29, // 13: bpfinspector.v1.DescribeProcessResponse.resources:type_name -> bpfinspector.v1.ProcessResources
-	56, // 14: bpfinspector.v1.GetProcessResourcesResponse.resources:type_name -> bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
+	58, // 14: bpfinspector.v1.GetProcessResourcesResponse.resources:type_name -> bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
 	30, // 15: bpfinspector.v1.ProcessResources.cgroup:type_name -> bpfinspector.v1.CgroupResources
 	33, // 16: bpfinspector.v1.DescribeNodeResponse.kernel:type_name -> bpfinspector.v1.Kernel
 	34, // 17: bpfinspector.v1.DescribeNodeResponse.cgroups:type_name -> bpfinspector.v1.Cgroups
@@ -4644,47 +4967,49 @@ var file_proto_bpfinspector_proto_depIdxs = []int32{
 	44, // 24: bpfinspector.v1.CgroupTreeResponse.cgroups:type_name -> bpfinspector.v1.CgroupAttachments
 	45, // 25: bpfinspector.v1.CgroupAttachments.programs:type_name -> bpfinspector.v1.CgroupProgram
 	46, // 26: bpfinspector.v1.ListTetragonPoliciesResponse.policies:type_name -> bpfinspector.v1.TetragonPolicyInfo
-	51, // 27: bpfinspector.v1.ListNetDevicesResponse.devices:type_name -> bpfinspector.v1.NetDevice
-	52, // 28: bpfinspector.v1.NetDevice.xdp:type_name -> bpfinspector.v1.XdpAttachment
-	55, // 29: bpfinspector.v1.ListCNIConfigsResponse.configs:type_name -> bpfinspector.v1.CNIConfig
-	29, // 30: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry.value:type_name -> bpfinspector.v1.ProcessResources
-	1,  // 31: bpfinspector.v1.BpfInspector.ListMaps:input_type -> bpfinspector.v1.ListMapsRequest
-	4,  // 32: bpfinspector.v1.BpfInspector.DumpMap:input_type -> bpfinspector.v1.DumpMapRequest
-	8,  // 33: bpfinspector.v1.BpfInspector.ListPrograms:input_type -> bpfinspector.v1.ListProgramsRequest
-	12, // 34: bpfinspector.v1.BpfInspector.DumpProgram:input_type -> bpfinspector.v1.DumpProgramRequest
-	16, // 35: bpfinspector.v1.BpfInspector.ListLinks:input_type -> bpfinspector.v1.ListLinksRequest
-	18, // 36: bpfinspector.v1.BpfInspector.TraceLog:input_type -> bpfinspector.v1.TraceLogRequest
-	20, // 37: bpfinspector.v1.BpfInspector.ResolveInode:input_type -> bpfinspector.v1.ResolveInodeRequest
-	25, // 38: bpfinspector.v1.BpfInspector.DescribeProcess:input_type -> bpfinspector.v1.DescribeProcessRequest
-	27, // 39: bpfinspector.v1.BpfInspector.GetProcessResources:input_type -> bpfinspector.v1.GetProcessResourcesRequest
-	31, // 40: bpfinspector.v1.BpfInspector.DescribeNode:input_type -> bpfinspector.v1.DescribeNodeRequest
-	37, // 41: bpfinspector.v1.BpfInspector.ProbeFeatures:input_type -> bpfinspector.v1.ProbeFeaturesRequest
-	42, // 42: bpfinspector.v1.BpfInspector.CgroupTree:input_type -> bpfinspector.v1.CgroupTreeRequest
-	47, // 43: bpfinspector.v1.BpfInspector.ListTetragonPolicies:input_type -> bpfinspector.v1.ListTetragonPoliciesRequest
-	11, // 44: bpfinspector.v1.BpfInspector.SetStats:input_type -> bpfinspector.v1.SetStatsRequest
-	49, // 45: bpfinspector.v1.BpfInspector.ListNetDevices:input_type -> bpfinspector.v1.ListNetDevicesRequest
-	53, // 46: bpfinspector.v1.BpfInspector.ListCNIConfigs:input_type -> bpfinspector.v1.ListCNIConfigsRequest
-	2,  // 47: bpfinspector.v1.BpfInspector.ListMaps:output_type -> bpfinspector.v1.ListMapsResponse
-	5,  // 48: bpfinspector.v1.BpfInspector.DumpMap:output_type -> bpfinspector.v1.DumpMapResponse
-	9,  // 49: bpfinspector.v1.BpfInspector.ListPrograms:output_type -> bpfinspector.v1.ListProgramsResponse
-	13, // 50: bpfinspector.v1.BpfInspector.DumpProgram:output_type -> bpfinspector.v1.DumpProgramResponse
-	17, // 51: bpfinspector.v1.BpfInspector.ListLinks:output_type -> bpfinspector.v1.ListLinksResponse
-	19, // 52: bpfinspector.v1.BpfInspector.TraceLog:output_type -> bpfinspector.v1.TraceLogEvent
-	24, // 53: bpfinspector.v1.BpfInspector.ResolveInode:output_type -> bpfinspector.v1.ResolveInodeResponse
-	26, // 54: bpfinspector.v1.BpfInspector.DescribeProcess:output_type -> bpfinspector.v1.DescribeProcessResponse
-	28, // 55: bpfinspector.v1.BpfInspector.GetProcessResources:output_type -> bpfinspector.v1.GetProcessResourcesResponse
-	32, // 56: bpfinspector.v1.BpfInspector.DescribeNode:output_type -> bpfinspector.v1.DescribeNodeResponse
-	38, // 57: bpfinspector.v1.BpfInspector.ProbeFeatures:output_type -> bpfinspector.v1.ProbeFeaturesResponse
-	43, // 58: bpfinspector.v1.BpfInspector.CgroupTree:output_type -> bpfinspector.v1.CgroupTreeResponse
-	48, // 59: bpfinspector.v1.BpfInspector.ListTetragonPolicies:output_type -> bpfinspector.v1.ListTetragonPoliciesResponse
-	10, // 60: bpfinspector.v1.BpfInspector.SetStats:output_type -> bpfinspector.v1.StatsState
-	50, // 61: bpfinspector.v1.BpfInspector.ListNetDevices:output_type -> bpfinspector.v1.ListNetDevicesResponse
-	54, // 62: bpfinspector.v1.BpfInspector.ListCNIConfigs:output_type -> bpfinspector.v1.ListCNIConfigsResponse
-	47, // [47:63] is the sub-list for method output_type
-	31, // [31:47] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	52, // 27: bpfinspector.v1.ListNetDevicesResponse.devices:type_name -> bpfinspector.v1.NetDevice
+	51, // 28: bpfinspector.v1.ListNetDevicesResponse.routes:type_name -> bpfinspector.v1.Route
+	54, // 29: bpfinspector.v1.NetDevice.xdp:type_name -> bpfinspector.v1.XdpAttachment
+	53, // 30: bpfinspector.v1.NetDevice.peer:type_name -> bpfinspector.v1.NetPeer
+	57, // 31: bpfinspector.v1.ListCNIConfigsResponse.configs:type_name -> bpfinspector.v1.CNIConfig
+	29, // 32: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry.value:type_name -> bpfinspector.v1.ProcessResources
+	1,  // 33: bpfinspector.v1.BpfInspector.ListMaps:input_type -> bpfinspector.v1.ListMapsRequest
+	4,  // 34: bpfinspector.v1.BpfInspector.DumpMap:input_type -> bpfinspector.v1.DumpMapRequest
+	8,  // 35: bpfinspector.v1.BpfInspector.ListPrograms:input_type -> bpfinspector.v1.ListProgramsRequest
+	12, // 36: bpfinspector.v1.BpfInspector.DumpProgram:input_type -> bpfinspector.v1.DumpProgramRequest
+	16, // 37: bpfinspector.v1.BpfInspector.ListLinks:input_type -> bpfinspector.v1.ListLinksRequest
+	18, // 38: bpfinspector.v1.BpfInspector.TraceLog:input_type -> bpfinspector.v1.TraceLogRequest
+	20, // 39: bpfinspector.v1.BpfInspector.ResolveInode:input_type -> bpfinspector.v1.ResolveInodeRequest
+	25, // 40: bpfinspector.v1.BpfInspector.DescribeProcess:input_type -> bpfinspector.v1.DescribeProcessRequest
+	27, // 41: bpfinspector.v1.BpfInspector.GetProcessResources:input_type -> bpfinspector.v1.GetProcessResourcesRequest
+	31, // 42: bpfinspector.v1.BpfInspector.DescribeNode:input_type -> bpfinspector.v1.DescribeNodeRequest
+	37, // 43: bpfinspector.v1.BpfInspector.ProbeFeatures:input_type -> bpfinspector.v1.ProbeFeaturesRequest
+	42, // 44: bpfinspector.v1.BpfInspector.CgroupTree:input_type -> bpfinspector.v1.CgroupTreeRequest
+	47, // 45: bpfinspector.v1.BpfInspector.ListTetragonPolicies:input_type -> bpfinspector.v1.ListTetragonPoliciesRequest
+	11, // 46: bpfinspector.v1.BpfInspector.SetStats:input_type -> bpfinspector.v1.SetStatsRequest
+	49, // 47: bpfinspector.v1.BpfInspector.ListNetDevices:input_type -> bpfinspector.v1.ListNetDevicesRequest
+	55, // 48: bpfinspector.v1.BpfInspector.ListCNIConfigs:input_type -> bpfinspector.v1.ListCNIConfigsRequest
+	2,  // 49: bpfinspector.v1.BpfInspector.ListMaps:output_type -> bpfinspector.v1.ListMapsResponse
+	5,  // 50: bpfinspector.v1.BpfInspector.DumpMap:output_type -> bpfinspector.v1.DumpMapResponse
+	9,  // 51: bpfinspector.v1.BpfInspector.ListPrograms:output_type -> bpfinspector.v1.ListProgramsResponse
+	13, // 52: bpfinspector.v1.BpfInspector.DumpProgram:output_type -> bpfinspector.v1.DumpProgramResponse
+	17, // 53: bpfinspector.v1.BpfInspector.ListLinks:output_type -> bpfinspector.v1.ListLinksResponse
+	19, // 54: bpfinspector.v1.BpfInspector.TraceLog:output_type -> bpfinspector.v1.TraceLogEvent
+	24, // 55: bpfinspector.v1.BpfInspector.ResolveInode:output_type -> bpfinspector.v1.ResolveInodeResponse
+	26, // 56: bpfinspector.v1.BpfInspector.DescribeProcess:output_type -> bpfinspector.v1.DescribeProcessResponse
+	28, // 57: bpfinspector.v1.BpfInspector.GetProcessResources:output_type -> bpfinspector.v1.GetProcessResourcesResponse
+	32, // 58: bpfinspector.v1.BpfInspector.DescribeNode:output_type -> bpfinspector.v1.DescribeNodeResponse
+	38, // 59: bpfinspector.v1.BpfInspector.ProbeFeatures:output_type -> bpfinspector.v1.ProbeFeaturesResponse
+	43, // 60: bpfinspector.v1.BpfInspector.CgroupTree:output_type -> bpfinspector.v1.CgroupTreeResponse
+	48, // 61: bpfinspector.v1.BpfInspector.ListTetragonPolicies:output_type -> bpfinspector.v1.ListTetragonPoliciesResponse
+	10, // 62: bpfinspector.v1.BpfInspector.SetStats:output_type -> bpfinspector.v1.StatsState
+	50, // 63: bpfinspector.v1.BpfInspector.ListNetDevices:output_type -> bpfinspector.v1.ListNetDevicesResponse
+	56, // 64: bpfinspector.v1.BpfInspector.ListCNIConfigs:output_type -> bpfinspector.v1.ListCNIConfigsResponse
+	49, // [49:65] is the sub-list for method output_type
+	33, // [33:49] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_proto_bpfinspector_proto_init() }
@@ -4699,7 +5024,7 @@ func file_proto_bpfinspector_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_bpfinspector_proto_rawDesc), len(file_proto_bpfinspector_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
