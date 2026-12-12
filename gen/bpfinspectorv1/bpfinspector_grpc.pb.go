@@ -35,6 +35,7 @@ const (
 	BpfInspector_SetStats_FullMethodName             = "/bpfinspector.v1.BpfInspector/SetStats"
 	BpfInspector_ListNetDevices_FullMethodName       = "/bpfinspector.v1.BpfInspector/ListNetDevices"
 	BpfInspector_ListCNIConfigs_FullMethodName       = "/bpfinspector.v1.BpfInspector/ListCNIConfigs"
+	BpfInspector_ListCRIPods_FullMethodName          = "/bpfinspector.v1.BpfInspector/ListCRIPods"
 )
 
 // BpfInspectorClient is the client API for BpfInspector service.
@@ -65,6 +66,7 @@ type BpfInspectorClient interface {
 	SetStats(ctx context.Context, in *SetStatsRequest, opts ...grpc.CallOption) (*StatsState, error)
 	ListNetDevices(ctx context.Context, in *ListNetDevicesRequest, opts ...grpc.CallOption) (*ListNetDevicesResponse, error)
 	ListCNIConfigs(ctx context.Context, in *ListCNIConfigsRequest, opts ...grpc.CallOption) (*ListCNIConfigsResponse, error)
+	ListCRIPods(ctx context.Context, in *ListCRIPodsRequest, opts ...grpc.CallOption) (*ListCRIPodsResponse, error)
 }
 
 type bpfInspectorClient struct {
@@ -244,6 +246,16 @@ func (c *bpfInspectorClient) ListCNIConfigs(ctx context.Context, in *ListCNIConf
 	return out, nil
 }
 
+func (c *bpfInspectorClient) ListCRIPods(ctx context.Context, in *ListCRIPodsRequest, opts ...grpc.CallOption) (*ListCRIPodsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCRIPodsResponse)
+	err := c.cc.Invoke(ctx, BpfInspector_ListCRIPods_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BpfInspectorServer is the server API for BpfInspector service.
 // All implementations must embed UnimplementedBpfInspectorServer
 // for forward compatibility.
@@ -272,6 +284,7 @@ type BpfInspectorServer interface {
 	SetStats(context.Context, *SetStatsRequest) (*StatsState, error)
 	ListNetDevices(context.Context, *ListNetDevicesRequest) (*ListNetDevicesResponse, error)
 	ListCNIConfigs(context.Context, *ListCNIConfigsRequest) (*ListCNIConfigsResponse, error)
+	ListCRIPods(context.Context, *ListCRIPodsRequest) (*ListCRIPodsResponse, error)
 	mustEmbedUnimplementedBpfInspectorServer()
 }
 
@@ -329,6 +342,9 @@ func (UnimplementedBpfInspectorServer) ListNetDevices(context.Context, *ListNetD
 }
 func (UnimplementedBpfInspectorServer) ListCNIConfigs(context.Context, *ListCNIConfigsRequest) (*ListCNIConfigsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListCNIConfigs not implemented")
+}
+func (UnimplementedBpfInspectorServer) ListCRIPods(context.Context, *ListCRIPodsRequest) (*ListCRIPodsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListCRIPods not implemented")
 }
 func (UnimplementedBpfInspectorServer) mustEmbedUnimplementedBpfInspectorServer() {}
 func (UnimplementedBpfInspectorServer) testEmbeddedByValue()                      {}
@@ -632,6 +648,24 @@ func _BpfInspector_ListCNIConfigs_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BpfInspector_ListCRIPods_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCRIPodsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BpfInspectorServer).ListCRIPods(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BpfInspector_ListCRIPods_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BpfInspectorServer).ListCRIPods(ctx, req.(*ListCRIPodsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BpfInspector_ServiceDesc is the grpc.ServiceDesc for BpfInspector service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -698,6 +732,10 @@ var BpfInspector_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListCNIConfigs",
 			Handler:    _BpfInspector_ListCNIConfigs_Handler,
+		},
+		{
+			MethodName: "ListCRIPods",
+			Handler:    _BpfInspector_ListCRIPods_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

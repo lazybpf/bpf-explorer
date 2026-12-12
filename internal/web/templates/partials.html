@@ -49,8 +49,8 @@
 
      The node itself leads: it is the only one that answers without being asked
      a number, which is why it has no arrow in its name and why the section's
-     bare URL lands on it. Its kernel's features, its network interfaces and its
-     CNI configs follow, asked nothing either.
+     bare URL lands on it. Its kernel's features, its network interfaces, its
+     CNI configs and its runtime's pods follow, asked nothing either.
      The lookups after them turn one number into one thing.
 
      ASCII arrows, not &rarr;: the display face has no glyph for it, so the
@@ -66,6 +66,8 @@
      title="network interfaces and their XDP programs">net</a>
   <a class="{{tabClass .Util false "cni"}}" href="/nodes/{{.Node}}/utils/cni"
      title="CNI configs and the pod ranges they use">cni</a>
+  <a class="{{tabClass .Util false "cri"}}" href="/nodes/{{.Node}}/utils/cri"
+     title="pods and containers as the container runtime sees them">cri</a>
   <a class="{{tabClass .Util false "pid"}}" href="/nodes/{{.Node}}/utils/pid"
      title="describe a process by its pid">pid -&gt; process</a>
   <a class="{{tabClass .Util false "inode"}}" href="/nodes/{{.Node}}/utils/inode"

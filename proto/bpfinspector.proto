@@ -28,6 +28,7 @@ service BpfInspector {
   rpc SetStats(SetStatsRequest) returns (StatsState);
   rpc ListNetDevices(ListNetDevicesRequest) returns (ListNetDevicesResponse);
   rpc ListCNIConfigs(ListCNIConfigsRequest) returns (ListCNIConfigsResponse);
+  rpc ListCRIPods(ListCRIPodsRequest) returns (ListCRIPodsResponse);
 }
 
 
@@ -731,4 +732,39 @@ message CNIConfig {
   repeated string pod_cidrs = 4;
   string pod_cidr_source = 5;  // the file pod_cidrs was read from
   string error = 6;            // why the file, or the plugin's state, could not be read
+}
+
+// ListCRIPods asks the node's container runtime, over CRI, for its pods and
+// their containers: what crictl pods and crictl ps -a list. The runtime socket
+// is the first of crictl's defaults (then k3s's) found under pid 1's root.
+message ListCRIPodsRequest {}
+
+message ListCRIPodsResponse {
+  string endpoint = 1;         // e.g. "unix:///run/containerd/containerd.sock"
+  string runtime_name = 2;     // from the runtime's Version, e.g. "containerd"
+  string runtime_version = 3;
+  repeated CRIPod pods = 4;    // newest first
+  string note = 5;             // set when the agent looked in its own root, not pid 1's
+  string error = 6;            // why no runtime answered
+}
+
+message CRIPod {
+  string id = 1;
+  string name = 2;
+  string namespace = 3;
+  uint32 attempt = 4;
+  string state = 5;            // "Ready", "NotReady"
+  int64 created_at_unix_nano = 6;
+  string runtime_handler = 7;  // empty for the runtime's default
+  repeated CRIContainer containers = 8;
+}
+
+message CRIContainer {
+  string id = 1;
+  string name = 2;
+  uint32 attempt = 3;
+  string state = 4;            // "Created", "Running", "Exited", "Unknown"
+  string image = 5;            // as the pod spec named it; empty if the runtime did not keep it
+  string image_ref = 6;        // the image's ID, e.g. "sha256:..."
+  int64 created_at_unix_nano = 7;
 }

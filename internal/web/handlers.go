@@ -55,13 +55,14 @@ func New(disc discovery.Discoverer, hiddenLoaders map[uint32]bool, tetragonAddre
 		"bytesIEC":      bytesIEC, "cpuTime": cpuTime, "cpuLimit": cpuLimit, "workingSet": workingSet, "processCPU": processCPU,
 		"statsOn": statsOn, "statsLocked": statsLocked, "statsBy": statsBy, "statsOffIn": statsOffIn,
 		"runTime": runTime, "avgRun": avgRun, "cpuPercent": cpuPercent,
+		"shortID": shortID,
 		// Exposed as a func so every page gets it without threading it through
 		// each handler's pageData.
 		"version": version.String,
 	}
 	pages := map[string]*template.Template{}
 	for _, name := range []string{"index", "node", "maps", "mapdump", "programs", "progdump",
-		"links", "loaders", "loader", "tracelog", "utilpid", "utilinode", "features", "net", "cni", "cgroups", "tetragon"} {
+		"links", "loaders", "loader", "tracelog", "utilpid", "utilinode", "features", "net", "cni", "cri", "cgroups", "tetragon"} {
 		t, err := template.New(name).Funcs(funcs).ParseFS(templatesFS,
 			"templates/layout.html", "templates/partials.html", "templates/"+name+".html")
 		if err != nil {
@@ -105,6 +106,7 @@ func (h *Handlers) Router() http.Handler {
 	mux.HandleFunc("GET /nodes/{node}/utils/features", h.features)
 	mux.HandleFunc("GET /nodes/{node}/utils/net", h.netDevices)
 	mux.HandleFunc("GET /nodes/{node}/utils/cni", h.cni)
+	mux.HandleFunc("GET /nodes/{node}/utils/cri", h.cri)
 	mux.HandleFunc("GET /nodes/{node}/utils/pid", h.utilPID)
 	mux.HandleFunc("GET /nodes/{node}/utils/inode", h.utilInode)
 	mux.HandleFunc("GET /nodes/{node}/utils/tetragon", h.tetragonPolicies)
@@ -128,7 +130,7 @@ type pageData struct {
 	Node  string
 	Tab   string
 	// Util names the utility within the utils tab the way Tab names the tab:
-	// "node", "features", "net", "cni", "pid", "inode". Empty on every page outside that section.
+	// "node", "features", "net", "cni", "cri", "pid", "inode". Empty on every page outside that section.
 	Util     string
 	Err      string
 	Maps     []*pb.MapInfo
@@ -180,6 +182,9 @@ type pageData struct {
 	NetDevices *pb.ListNetDevicesResponse
 	// CNI is the node's CNI configs and pod ranges, for the cni page under utils.
 	CNI *cniView
+	// CRI is the node's pods and containers as its runtime lists them, for the
+	// cri page under utils.
+	CRI *criView
 	// CgroupTree is the cgroups with BPF programs attached, for the cgroups
 	// tab: bpftool cgroup tree.
 	CgroupTree *cgroupTree

@@ -1,0 +1,62 @@
+{{define "content"}}
+{{template "nodebar" .}}
+{{template "utilnav" .}}
+
+<h2>cri <span class="name">{{.Node}}</span></h2>
+
+{{with .CRI}}
+{{with .Note}}<p class="warn">{{.}}</p>{{end}}
+{{with .Error}}<p class="err">{{.}}</p>{{end}}
+{{if .Endpoint}}
+<p class="muted">
+  {{with .RuntimeName}}{{.}} {{$.CRI.RuntimeVersion}} at {{end}}{{.Endpoint}}
+  {{if not .Error}}&middot; {{len .Pods}} pod{{if ne (len .Pods) 1}}s{{end}},
+  {{.Containers}} container{{if ne .Containers 1}}s{{end}}, {{.Running}} running{{end}}
+</p>
+{{end}}
+{{if not .Error}}
+<div class="scroll fill">
+<table>
+  <thead><tr>
+    <th title="Pods, each with its containers beneath it">Name</th>
+    <th>Namespace</th>
+    <th>State</th>
+    <th title="Times the kubelet has recreated it">Attempt</th>
+    <th>Created</th>
+    <th>ID</th>
+    <th title="Image the container runs. Hover for its ID.">Image</th>
+    <th title="Runtime handler the pod runs under">Runtime</th>
+  </tr></thead>
+  <tbody>
+  {{range .Pods}}
+    <tr>
+      <td>{{with .Name}}<span class="name">{{.}}</span>{{else}}<span class="muted" title="The runtime did not list this pod">unknown pod</span>{{end}}</td>
+      <td>{{with .Namespace}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{if eq .State "Ready"}}{{.State}}{{else}}<span class="muted">{{with .State}}{{.}}{{else}}-{{end}}</span>{{end}}</td>
+      <td>{{.Attempt}}</td>
+      <td>{{with loadedAt .CreatedAtUnixNano}}<span title="{{.At}}">{{.Ago}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td><code title="{{.Id}}">{{shortID .Id}}</code></td>
+      <td><span class="muted">-</span></td>
+      <td>{{with .RuntimeHandler}}{{.}}{{else}}<span class="muted">(default)</span>{{end}}</td>
+    </tr>
+    {{range $c := .Containers}}
+    <tr>
+      <td>&nbsp;&nbsp;<span class="muted">&#9492;</span> {{.Name}}</td>
+      <td></td>
+      <td>{{if eq .State "Running"}}{{.State}}{{else}}<span class="muted">{{.State}}</span>{{end}}</td>
+      <td>{{.Attempt}}</td>
+      <td>{{with loadedAt .CreatedAtUnixNano}}<span title="{{.At}}">{{.Ago}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td><code title="{{.Id}}">{{shortID .Id}}</code></td>
+      <td>{{with .Image}}<span class="hinted" title="{{$c.ImageRef}}">{{.}}</span>{{else}}<code title="{{.ImageRef}}">{{shortID .ImageRef}}</code>{{end}}</td>
+      <td></td>
+    </tr>
+    {{end}}
+  {{else}}
+    <tr><td colspan="8" class="muted">No pods.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+</div>
+{{end}}
+{{end}}
+{{end}}

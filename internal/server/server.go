@@ -560,3 +560,43 @@ func (s *Server) ListCNIConfigs(_ context.Context, _ *pb.ListCNIConfigsRequest) 
 	}
 	return resp, nil
 }
+
+// ListCRIPods reports the node's pods and containers as its container runtime
+// lists them over CRI. A runtime that cannot be found or does not answer is
+// carried in the response's error rather than failing the call.
+func (s *Server) ListCRIPods(ctx context.Context, _ *pb.ListCRIPodsRequest) (*pb.ListCRIPodsResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	c := s.insp.ListCRIPods(ctx)
+	resp := &pb.ListCRIPodsResponse{
+		Endpoint:       c.Endpoint,
+		RuntimeName:    c.RuntimeName,
+		RuntimeVersion: c.RuntimeVersion,
+		Note:           c.Note,
+		Error:          c.Err,
+	}
+	for _, p := range c.Pods {
+		pod := &pb.CRIPod{
+			Id:                p.ID,
+			Name:              p.Name,
+			Namespace:         p.Namespace,
+			Attempt:           p.Attempt,
+			State:             p.State,
+			CreatedAtUnixNano: p.CreatedAt,
+			RuntimeHandler:    p.Runtime,
+		}
+		for _, ct := range p.Containers {
+			pod.Containers = append(pod.Containers, &pb.CRIContainer{
+				Id:                ct.ID,
+				Name:              ct.Name,
+				Attempt:           ct.Attempt,
+				State:             ct.State,
+				Image:             ct.Image,
+				ImageRef:          ct.ImageRef,
+				CreatedAtUnixNano: ct.CreatedAt,
+			})
+		}
+		resp.Pods = append(resp.Pods, pod)
+	}
+	return resp, nil
+}
