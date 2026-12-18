@@ -12,7 +12,8 @@ var cniConfigs = &pb.ListCNIConfigsResponse{
 	Configs: []*pb.CNIConfig{
 		{File: "05-cilium.conf", Network: "cilium", Plugins: []string{"cilium-cni"}},
 		{File: "10-flannel.conflist", Network: "cbr0", Plugins: []string{"flannel", "portmap"},
-			PodCidrs: []string{"10.244.1.0/24"}, PodCidrSource: "/run/flannel/subnet.env"},
+			PodCidrs: []string{"10.244.1.0/24"}, PodCidrSource: "/run/flannel/subnet.env",
+			Content: "{\n  \"name\": \"cbr0\"\n}", ContentTruncated: true},
 	},
 }
 
@@ -31,6 +32,14 @@ func TestCNIPageFlagsMismatch(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected the page to contain %q\n%s", want, out)
 		}
+	}
+	if strings.Count(out, `<details class="cfg">`) != 1 {
+		t.Error("expected only the config with content to open")
+	}
+	if !strings.Contains(out, `<tr class="cfg-content"><td colspan="3"><pre>{
+  &#34;name&#34;: &#34;cbr0&#34;
+}</pre><p class="muted">Cut at 64 KiB.</p></td></tr>`) {
+		t.Errorf("expected the flannel config's content in the row under it\n%s", out)
 	}
 	if !strings.Contains(out, `class="active" href="/nodes/node-a/utils/cni"`) {
 		t.Error("expected the utils menu to link the cni page and mark it as the one open")

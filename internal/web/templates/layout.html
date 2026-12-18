@@ -257,6 +257,14 @@
      it: the path bpftool prints on a line of its own, above its table rows. */
   tbody tr.cgroup > td { background: var(--bg-inset); }
   tbody tr.cgroup:hover > td { background: var(--bg-inset); }
+  /* A config file's contents on the cni page: a row of its own under the
+     file's row, shown while that row's details is open. No script - :has()
+     lets the open summary reach the next row. */
+  details.cfg summary { cursor: pointer; }
+  tbody tr.cfg-content { display: none; }
+  tbody tr:has(details.cfg[open]) + tr.cfg-content { display: table-row; }
+  tbody tr.cfg-content:hover { background: none; box-shadow: none; }
+  tr.cfg-content pre { margin: .2rem 0; }
   /* One record read down instead of across: field names in the left column,
      values in the right. Not wrapped in .scroll - there is no third column to
      push anything sideways. */

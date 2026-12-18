@@ -550,12 +550,14 @@ func (s *Server) ListCNIConfigs(_ context.Context, _ *pb.ListCNIConfigsRequest) 
 	resp := &pb.ListCNIConfigsResponse{Dir: c.Dir, Note: c.Note}
 	for _, cfg := range c.Configs {
 		resp.Configs = append(resp.Configs, &pb.CNIConfig{
-			File:          cfg.File,
-			Network:       cfg.Network,
-			Plugins:       cfg.Plugins,
-			PodCidrs:      cfg.PodCIDRs,
-			PodCidrSource: cfg.PodCIDRSource,
-			Error:         cfg.Err,
+			File:             cfg.File,
+			Network:          cfg.Network,
+			Plugins:          cfg.Plugins,
+			PodCidrs:         cfg.PodCIDRs,
+			PodCidrSource:    cfg.PodCIDRSource,
+			Error:            cfg.Err,
+			Content:          cfg.Content,
+			ContentTruncated: cfg.Truncated,
 		})
 	}
 	return resp, nil

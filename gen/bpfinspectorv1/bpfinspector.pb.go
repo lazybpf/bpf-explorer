@@ -4404,8 +4404,11 @@ type CNIConfig struct {
 	PodCidrs      []string `protobuf:"bytes,4,rep,name=pod_cidrs,json=podCidrs,proto3" json:"pod_cidrs,omitempty"`
 	PodCidrSource string   `protobuf:"bytes,5,opt,name=pod_cidr_source,json=podCidrSource,proto3" json:"pod_cidr_source,omitempty"` // the file pod_cidrs was read from
 	Error         string   `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`                                        // why the file, or the plugin's state, could not be read
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The file as read, indented when it parses as JSON, and cut at 64 KiB.
+	Content          string `protobuf:"bytes,7,opt,name=content,proto3" json:"content,omitempty"`
+	ContentTruncated bool   `protobuf:"varint,8,opt,name=content_truncated,json=contentTruncated,proto3" json:"content_truncated,omitempty"` // content stops short of the file's end
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CNIConfig) Reset() {
@@ -4478,6 +4481,20 @@ func (x *CNIConfig) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *CNIConfig) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *CNIConfig) GetContentTruncated() bool {
+	if x != nil {
+		return x.ContentTruncated
+	}
+	return false
 }
 
 // ListCRIPods asks the node's container runtime, over CRI, for its pods and
@@ -5153,14 +5170,16 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	"\x16ListCNIConfigsResponse\x12\x10\n" +
 	"\x03dir\x18\x01 \x01(\tR\x03dir\x124\n" +
 	"\aconfigs\x18\x02 \x03(\v2\x1a.bpfinspector.v1.CNIConfigR\aconfigs\x12\x12\n" +
-	"\x04note\x18\x03 \x01(\tR\x04note\"\xae\x01\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"\xf5\x01\n" +
 	"\tCNIConfig\x12\x12\n" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12\x18\n" +
 	"\aplugins\x18\x03 \x03(\tR\aplugins\x12\x1b\n" +
 	"\tpod_cidrs\x18\x04 \x03(\tR\bpodCidrs\x12&\n" +
 	"\x0fpod_cidr_source\x18\x05 \x01(\tR\rpodCidrSource\x12\x14\n" +
-	"\x05error\x18\x06 \x01(\tR\x05error\"\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\x12\x18\n" +
+	"\acontent\x18\a \x01(\tR\acontent\x12+\n" +
+	"\x11content_truncated\x18\b \x01(\bR\x10contentTruncated\"\x14\n" +
 	"\x12ListCRIPodsRequest\"\xd4\x01\n" +
 	"\x13ListCRIPodsResponse\x12\x1a\n" +
 	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12!\n" +

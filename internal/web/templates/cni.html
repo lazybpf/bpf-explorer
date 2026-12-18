@@ -22,10 +22,14 @@
     </tr>
   {{range .Configs}}
     <tr>
-      <td><span class="name" title="{{$.CNI.Dir}}/{{.File}}">{{.File}}</span>{{with .Network}} <span class="muted">{{.}}</span>{{end}}</td>
+      <td>{{if .Content}}<details class="cfg"><summary>{{template "cnisource" .}}</summary></details>{{else}}{{template "cnisource" .}}{{end}}</td>
       <td>{{range $i, $p := .Plugins}}{{if $i}}, {{end}}{{$p}}{{end}}</td>
       <td>{{if .PodCidrs}}<span title="From {{.PodCidrSource}}">{{range $i, $c := .PodCidrs}}{{if $i}}, {{end}}{{$c}}{{end}}</span>{{else}}<span class="muted">unknown</span>{{end}}{{with .Error}} <span class="muted" title="{{.}}">(unreadable)</span>{{end}}</td>
     </tr>
+    {{if .Content}}
+    {{/* Shown while the row above has its file open; see tr.cfg-content. */}}
+    <tr class="cfg-content"><td colspan="3"><pre>{{.Content}}</pre>{{if .ContentTruncated}}<p class="muted">Cut at 64 KiB.</p>{{end}}</td></tr>
+    {{end}}
   {{else}}
     <tr><td colspan="3" class="muted">No CNI configs in {{.Dir}}.</td></tr>
   {{end}}
@@ -34,3 +38,5 @@
 </div>
 {{end}}
 {{end}}
+
+{{define "cnisource"}}<span class="name" title="{{.Dir}}/{{.File}}">{{.File}}</span>{{with .Network}} <span class="muted">{{.}}</span>{{end}}{{end}}

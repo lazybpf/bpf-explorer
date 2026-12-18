@@ -25,8 +25,10 @@ type cniView struct {
 }
 
 // cniRow is one config file, and whether its range disagrees with the node's.
+// Dir is the directory it was read from, for the file's full path.
 type cniRow struct {
 	*pb.CNIConfig
+	Dir     string
 	Differs bool
 }
 
@@ -68,7 +70,7 @@ func (h *Handlers) cni(w http.ResponseWriter, r *http.Request) {
 func newCNIView(res *pb.ListCNIConfigsResponse, nodeCIDRs []string, unknown string) *cniView {
 	v := &cniView{Dir: res.GetDir(), Note: res.GetNote(), NodeCIDRs: nodeCIDRs, NodeUnknown: unknown}
 	for _, c := range res.GetConfigs() {
-		row := cniRow{CNIConfig: c}
+		row := cniRow{CNIConfig: c, Dir: v.Dir}
 		if unknown == "" && len(nodeCIDRs) > 0 && len(c.GetPodCidrs()) > 0 {
 			row.Differs = !sameNetworks(nodeCIDRs, c.GetPodCidrs())
 		}

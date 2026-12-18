@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func writeFile(t *testing.T, path, contents string) {
@@ -64,6 +65,24 @@ func TestListCNIConfigs(t *testing.T) {
 	}
 	if broken.Err == "" {
 		t.Error("expected an unparsable config to carry its error")
+	}
+	if want := "{\n  \"cniVersion\": \"0.3.1\",\n  \"name\": \"cilium\",\n  \"type\": \"cilium-cni\"\n}"; cilium.Content != want || cilium.Truncated {
+		t.Errorf("cilium content %q, want it indented", cilium.Content)
+	}
+	if broken.Content != `{"name":` {
+		t.Errorf("broken content %q, want the file as written", broken.Content)
+	}
+}
+
+// TestCNIContentTruncated cuts a large file at the cap, and keeps the string
+// valid UTF-8 when the cut, or the file itself, splits a character.
+func TestCNIContentTruncated(t *testing.T) {
+	got, truncated := cniContent([]byte(strings.Repeat("é", maxCNIContent)))
+	if !truncated || len(got) > maxCNIContent+len("\uFFFD") || !utf8.ValidString(got) {
+		t.Errorf("got %d bytes truncated=%v valid=%v", len(got), truncated, utf8.ValidString(got))
+	}
+	if got, truncated := cniContent([]byte("a\xffb")); got != "a\uFFFDb" || truncated {
+		t.Errorf("got %q truncated=%v, want invalid bytes replaced", got, truncated)
 	}
 }
 

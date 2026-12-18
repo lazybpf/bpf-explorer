@@ -732,6 +732,9 @@ message CNIConfig {
   repeated string pod_cidrs = 4;
   string pod_cidr_source = 5;  // the file pod_cidrs was read from
   string error = 6;            // why the file, or the plugin's state, could not be read
+  // The file as read, indented when it parses as JSON, and cut at 64 KiB.
+  string content = 7;
+  bool content_truncated = 8;  // content stops short of the file's end
 }
 
 // ListCRIPods asks the node's container runtime, over CRI, for its pods and

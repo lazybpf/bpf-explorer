@@ -29,7 +29,16 @@ type CNIConfig struct {
 	PodCIDRs      []string // networks, e.g. "10.244.0.0/24"; nil when unknown
 	PodCIDRSource string   // the node path PodCIDRs came from
 	Err           string
+	// Content is the file as read, indented when it is JSON and cut at
+	// maxCNIContent; Truncated says it was cut.
+	Content   string
+	Truncated bool
 }
+
+// maxCNIContent caps how much of a config file is carried for display. Real
+// configs are a few KB; the cap keeps a stray large file in the dir from
+// swelling every response.
+const maxCNIContent = 64 << 10
 
 // CNIConfigs is the node's CNI config directory as the runtime would load it.
 type CNIConfigs struct {
@@ -93,6 +102,7 @@ func readCNIConfig(nodeRoot, name string) CNIConfig {
 		c.Err = err.Error()
 		return c
 	}
+	c.Content, c.Truncated = cniContent(b)
 	// A .conflist holds a chain under "plugins"; a .conf or .json is a single
 	// plugin at the top level.
 	var conf struct {
@@ -127,6 +137,24 @@ func readCNIConfig(nodeRoot, name string) CNIConfig {
 		break
 	}
 	return c
+}
+
+// cniContent is a config file for display: indented when it parses as JSON,
+// as written when it does not (so a broken file shows why), cut at
+// maxCNIContent, without trailing whitespace. Invalid UTF-8 is replaced,
+// since the field is a proto string.
+func cniContent(b []byte) (string, bool) {
+	var buf bytes.Buffer
+	if json.Indent(&buf, b, "", "  ") == nil {
+		b = buf.Bytes()
+	}
+	// The file's final newline would be a blank line at the end of a <pre>.
+	b = bytes.TrimRight(b, " \t\r\n")
+	truncated := len(b) > maxCNIContent
+	if truncated {
+		b = b[:maxCNIContent]
+	}
+	return strings.ToValidUTF8(string(b), "\uFFFD"), truncated
 }
 
 // readFlannelSubnet returns the node's lease from flannel's subnet.env, as
