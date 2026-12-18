@@ -71,6 +71,11 @@ namespaces, and how they connect to the node:
 
 ![bpf-explorer net diagram showing three pods with their IPs and network namespaces, joined by veths to the cni0 bridge, next to the flannel.1 vxlan device and the enp0s5 uplink](README/bpf-explorer-net-diagram.png)
 
+The cni page compares the node's pod CIDR with its CNI configs. Click a
+config to see its contents:
+
+![bpf-explorer cni page showing the 10-aws.conflist config unfolded, with the aws-cni, egress-cni and portmap plugins](README/bpf-explorer-cni.png)
+
 ## Quick start
 
 ### On a Linux host
