@@ -1,8 +1,11 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +64,33 @@ func newCRIView(res *pb.ListCRIPodsResponse) *criView {
 // says so on its row instead.
 func podNetOpens(n *pb.PodNetwork) bool {
 	return n != nil && !n.GetHostNetwork() && (len(n.GetDevices()) > 0 || n.GetError() != "")
+}
+
+// podIPs is a pod's IPs as kubectl get pods -o wide shows them: bare
+// addresses, IPv4 first, read off the interfaces in its namespace. Loopback and
+// IPv6 link-local addresses are left out, as every namespace has them. Unlike
+// kubectl, every interface counts, so a pod a meta plugin gave a second
+// network shows both.
+func podIPs(n *pb.PodNetwork) []string {
+	var ips []netip.Addr
+	for _, d := range n.GetDevices() {
+		if d.GetLinkType() == "loopback" {
+			continue
+		}
+		for _, a := range d.GetAddrs() {
+			p, err := netip.ParsePrefix(a)
+			if err != nil || p.Addr().IsLinkLocalUnicast() {
+				continue
+			}
+			ips = append(ips, p.Addr())
+		}
+	}
+	slices.SortStableFunc(ips, func(a, b netip.Addr) int { return cmp.Compare(a.BitLen(), b.BitLen()) })
+	out := make([]string, len(ips))
+	for i, ip := range ips {
+		out[i] = ip.String()
+	}
+	return out
 }
 
 // shortID cuts a pod, container or image ID to the 13 characters crictl

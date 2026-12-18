@@ -67,8 +67,9 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 					Devices: []*pb.NetDevice{
 						{Ifindex: 1, Name: "lo", Operstate: "UNKNOWN", LinkType: "loopback", Addrs: []string{"127.0.0.1/8"}},
 						{Ifindex: 2, Name: "eth0", Link: "if9", Kind: "veth", Operstate: "UP", Mtu: 1450,
-							LinkType: "ether", Address: "aa:bb:cc:dd:ee:ff", Addrs: []string{"10.244.0.5/24"},
-							Peer: &pb.NetPeer{Name: "veth1a2b", Ifindex: 9, Master: "cni0"}},
+							LinkType: "ether", Address: "aa:bb:cc:dd:ee:ff",
+							Addrs: []string{"fd00:10:244::5/64", "fe80::a8bb:ccff:fedd:eeff/64", "10.244.0.5/24"},
+							Peer:  &pb.NetPeer{Name: "veth1a2b", Ifindex: 9, Master: "cni0"}},
 					}}},
 			{Id: "s2", Name: "kube-proxy-x", Namespace: "kube-system", State: "Ready",
 				Network: &pb.PodNetwork{NetnsInode: 4026531840, Pid: 900, HostNetwork: true}},
@@ -79,7 +80,8 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 		`<details class="cfg"><summary title="Show the pod's network interfaces"><span class="name">web-1</span></summary></details>`,
 		`netns 4026532301 cni-1a2b &middot; pid <a href="/nodes/node-a/utils/pid?pid=4242"`,
 		`<span class="name">eth0</span><span class="muted">@if9</span>`,
-		`<td>10.244.0.5/24</td>`,
+		`<td>fd00:10:244::5/64 fe80::a8bb:ccff:fedd:eeff/64 10.244.0.5/24</td>`,
+		`<td>10.244.0.5, fd00:10:244::5</td>`,
 		`<a href="/nodes/node-a/utils/net#dev-9" title="Show it on the net page">veth1a2b</a> <span class="muted">on cni0</span>`,
 		`<span class="name">kube-proxy-x</span> <span class="muted" title="Uses the node's network interfaces">host network</span>`,
 	} {

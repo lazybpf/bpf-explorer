@@ -24,6 +24,7 @@
     <th>State</th>
     <th title="Times the kubelet has recreated it">Attempt</th>
     <th>Created</th>
+    <th title="Pod IPs, IPv4 first">IP</th>
     <th>ID</th>
     <th title="Image the container runs. Hover for its ID.">Image</th>
     <th title="Runtime handler the pod runs under">Runtime</th>
@@ -36,13 +37,14 @@
       <td>{{if eq .State "Ready"}}{{.State}}{{else}}<span class="muted">{{with .State}}{{.}}{{else}}-{{end}}</span>{{end}}</td>
       <td>{{.Attempt}}</td>
       <td>{{with loadedAt .CreatedAtUnixNano}}<span title="{{.At}}">{{.Ago}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{range $i, $ip := podIPs .Network}}{{if $i}}, {{end}}{{$ip}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td><code title="{{.Id}}">{{shortID .Id}}</code></td>
       <td><span class="muted">-</span></td>
       <td>{{with .RuntimeHandler}}{{.}}{{else}}<span class="muted">(default)</span>{{end}}</td>
     </tr>
     {{if podNetOpens .Network}}
     {{/* Shown while the pod's name is open; see tr.cfg-content. */}}
-    <tr class="cfg-content"><td colspan="8">{{with .Network}}
+    <tr class="cfg-content"><td colspan="9">{{with .Network}}
       <p class="muted">netns {{.NetnsInode}}{{with .NetnsName}} {{.}}{{end}} &middot; pid <a href="/nodes/{{$.Node}}/utils/pid?pid={{.Pid}}" title="Describe this process">{{.Pid}}</a></p>
       {{with .Error}}<p class="err">{{.}}</p>{{end}}
       {{with .Devices}}
@@ -84,13 +86,14 @@
       <td>{{if eq .State "Running"}}{{.State}}{{else}}<span class="muted">{{.State}}</span>{{end}}</td>
       <td>{{.Attempt}}</td>
       <td>{{with loadedAt .CreatedAtUnixNano}}<span title="{{.At}}">{{.Ago}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td></td>
       <td><code title="{{.Id}}">{{shortID .Id}}</code></td>
       <td>{{with .Image}}<span class="hinted" title="{{$c.ImageRef}}">{{.}}</span>{{else}}<code title="{{.ImageRef}}">{{shortID .ImageRef}}</code>{{end}}</td>
       <td></td>
     </tr>
     {{end}}
   {{else}}
-    <tr><td colspan="8" class="muted">No pods.</td></tr>
+    <tr><td colspan="9" class="muted">No pods.</td></tr>
   {{end}}
   </tbody>
 </table>
