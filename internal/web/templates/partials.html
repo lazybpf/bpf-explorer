@@ -135,10 +135,38 @@
   // securityLevel 'loose' enables click-to-navigate on nodes; the diagram is
   // generated server-side from sanitized labels, so there is no injected script.
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-  // themeVariables mirror the phosphor palette in layout.html so the diagram does
-  // not come back as black-on-white in the middle of a green terminal.
-  mermaid.initialize({
-    startOnLoad: true,
+  // The colours are read from the palette variables in layout.html, so the
+  // diagram is drawn in whichever theme the page is in rather than coming back
+  // black-on-white in the middle of a green terminal.
+  const palette = () => {
+    const css = getComputedStyle(document.documentElement);
+    const v = (name) => css.getPropertyValue(name).trim();
+    return {
+      darkMode: document.documentElement.dataset.theme !== 'light',
+      fontFamily: "'Share Tech Mono', ui-monospace, monospace",
+      fontSize: '15px',
+      background: v('--bg'),
+      primaryColor: v('--bg-panel'),
+      primaryTextColor: v('--fg-hi'),
+      primaryBorderColor: v('--border-hi'),
+      secondaryColor: v('--bg-panel'),
+      tertiaryColor: v('--bg-panel'),
+      mainBkg: v('--bg-panel'),
+      nodeBorder: v('--border-hi'),
+      textColor: v('--fg'),
+      lineColor: v('--accent'),
+      edgeLabelBackground: v('--bg'),
+      clusterBkg: v('--bg-cluster'),
+      clusterBorder: v('--border'),
+      // border2 feeds mermaid's own div.mermaidTooltip rule (with
+      // tertiaryColor above). That rule loses to the inline styles mermaid
+      // also sets on the element, which layout.html overrides - this just
+      // keeps the stylesheet layer in the theme too.
+      border2: v('--border-hi'),
+    };
+  };
+  const configure = () => mermaid.initialize({
+    startOnLoad: false,
     securityLevel: 'loose',
     // mermaid defaults to 500 edges and 50000 characters per diagram, which a
     // real loader blows past: falco loads a program per syscall and points them
@@ -150,29 +178,21 @@
     maxEdges: 5000,
     maxTextSize: 500000,
     theme: 'base',
-    themeVariables: {
-      darkMode: true,
-      fontFamily: "'Share Tech Mono', ui-monospace, monospace",
-      fontSize: '15px',
-      background: '#050806',
-      primaryColor: '#0a1109',
-      primaryTextColor: '#8bffa3',
-      primaryBorderColor: '#3ba85c',
-      secondaryColor: '#0a1109',
-      tertiaryColor: '#0a1109',
-      mainBkg: '#0a1109',
-      nodeBorder: '#3ba85c',
-      textColor: '#4aeb6b',
-      lineColor: '#55ffff',
-      edgeLabelBackground: '#050806',
-      clusterBkg: '#080f07',
-      clusterBorder: '#1e5c32',
-      // border2 feeds mermaid's own div.mermaidTooltip rule (with
-      // tertiaryColor above). That rule loses to the inline styles mermaid
-      // also sets on the element, which layout.html overrides - this just
-      // keeps the stylesheet layer dark too.
-      border2: '#3ba85c',
-    },
+    themeVariables: palette(),
   });
+  // Rendering replaces each <pre>'s text with an <svg>, so the definitions are
+  // kept here to draw again when the theme changes.
+  const diagrams = [...document.querySelectorAll('pre.mermaid')];
+  const sources = diagrams.map((pre) => pre.textContent);
+  const draw = () => {
+    configure();
+    diagrams.forEach((pre, i) => {
+      pre.removeAttribute('data-processed');
+      pre.textContent = sources[i];
+    });
+    return mermaid.run({ nodes: diagrams });
+  };
+  draw();
+  document.addEventListener('themechange', draw);
 </script>
 {{end}}

@@ -12,12 +12,22 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+<!-- The theme is set before the stylesheet is read, so a light-theme page is
+     never drawn dark first. The choice lives in this browser only; dark unless
+     the switch in the header was used. -->
+<script>
+try {
+  if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';
+} catch {}
+</script>
 <style>
   /* ── palette ─────────────────────────────────────────────────────────────
      CGA phosphor: green terminal, cyan for data and links, amber for warnings,
-     light red for errors. Committed dark theme - a phosphor terminal has no
-     light mode. The look is carried by colour, uppercase display type and
-     hard 1px rules only: no scanlines, no glow, no soft shadows anywhere. */
+     light red for errors. Dark is the theme; the light one below is the same
+     terminal printed on paper. The look is carried by colour, uppercase
+     display type and hard 1px rules only: no scanlines, no glow, no soft
+     shadows anywhere. Every colour is a variable here, so a theme is just
+     another set of these - the mermaid diagrams read them too. */
   :root {
     color-scheme: dark;
 
@@ -42,11 +52,51 @@
     --border:    #1e5c32;
     --border-hi: #3ba85c;
 
+    /* Brighter than --fg-hi: the title under the pointer. */
+    --fg-top:    #fff;
+    /* Washes laid over the ground: a hovered row, an error, a warning. */
+    --tint-row:  rgba(85, 255, 85, .07);
+    --tint-err:  rgba(255, 85, 85, .08);
+    --tint-warn: rgba(255, 176, 0, .07);
+    /* A diagram's subgraph, one step off the panel it is drawn on. */
+    --bg-cluster: #080f07;
+
     /* One family everywhere. Headings and chrome separate themselves from
        body copy with uppercase, tracking and colour rather than a second
        face, so nothing on the page renders softer than the data does. */
     --font-mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo,
                  "DejaVu Sans Mono", monospace;
+  }
+
+  /* The same rungs, inverted: dark ink on a faintly green paper. Text keeps
+     the ratios the dark theme has - body ~7:1, dim ~5:1, faint ~4:1 on the
+     inset ground - and --border stays light enough to sit under header text,
+     which it does in every table. Set on <html> by the script in <head>. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+
+    --bg:        #f3f6ef;
+    --bg-panel:  #e6ede1;
+    --bg-inset:  #fafcf7;
+
+    --fg:        #0f5f28;
+    --fg-hi:     #06381a;
+    --fg-dim:    #3b7349;
+    --fg-faint:  #57805f;
+
+    --accent:    #00677a;
+    --warn:      #8a5300;
+    --err:       #b3261e;
+    --badge:     #9c1f9c;
+
+    --border:    #c2d6c4;
+    --border-hi: #5e9a6c;
+
+    --fg-top:    #000;
+    --tint-row:  rgba(15, 95, 40, .06);
+    --tint-err:  rgba(179, 38, 30, .07);
+    --tint-warn: rgba(138, 83, 0, .08);
+    --bg-cluster: #edf3e9;
   }
 
   /* ── base ────────────────────────────────────────────────────────────── */
@@ -92,7 +142,7 @@
     text-transform: uppercase;
   }
   header h1 a { color: var(--fg-hi); }
-  header h1 a:hover { background: none; color: #fff; }
+  header h1 a:hover { background: none; color: var(--fg-top); }
   header .tagline { font-size: .9rem; letter-spacing: .04em; }
   header .build {
     margin-left: auto;
@@ -239,7 +289,7 @@
      the column still lines up. */
   td .sub { display: block; font-size: .8rem; }
   tbody tr:hover {
-    background: rgba(85, 255, 85, .07);
+    background: var(--tint-row);
     box-shadow: inset 2px 0 0 var(--fg-hi);
   }
   /* A row that is in the table but is not one of the things the table lists -
@@ -392,6 +442,9 @@
   /* ── forms: bracketed terminal buttons ───────────────────────────────── */
   /* A row of controls: the trace log's buttons, a lookup form's fields. */
   .controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  /* display above would otherwise beat the attribute: the header's theme
+     switch is hidden until its script runs. */
+  .controls[hidden] { display: none; }
   /* Label and field travel together, so a wrapping row never leaves a field
      under someone else's name. */
   .controls label {
@@ -581,13 +634,13 @@
   .err {
     color: var(--err);
     border: 1px solid var(--err);
-    background: rgba(255, 85, 85, .08);
+    background: var(--tint-err);
     padding: .35rem .6rem;
   }
   .err::before { content: "!! "; }
   .warn {
     border-left: 3px solid var(--warn);
-    background: rgba(255, 176, 0, .07);
+    background: var(--tint-warn);
     padding: .5rem .7rem;
     color: var(--warn);
   }
@@ -605,11 +658,30 @@
   <h1><a href="/">🐝 bpf-explorer</a></h1>
   <span class="muted tagline">read-only eBPF inspector</span>
   <span class="muted build" title="build version (tag and git SHA-1)">{{version}}</span>
+  <div class="controls" id="theme" hidden>
+    <label title="Use the light theme.">light <input type="checkbox" role="switch"></label>
+  </div>
 </header>
 <main>
 {{template "content" .}}
 </main>
 <script>
+// The theme switch, the same on/off switch as the pages' own. Hidden without
+// JS, since there is nothing it could do. Pages that draw with the palette
+// themselves - the mermaid diagrams - listen for themechange and redraw.
+(() => {
+  const box = document.getElementById('theme');
+  const toggle = box.querySelector('input');
+  const root = document.documentElement;
+  toggle.checked = root.dataset.theme === 'light';
+  box.hidden = false;
+  toggle.addEventListener('change', () => {
+    if (toggle.checked) root.dataset.theme = 'light'; else delete root.dataset.theme;
+    try { localStorage.setItem('theme', toggle.checked ? 'light' : 'dark'); } catch {}
+    document.dispatchEvent(new Event('themechange'));
+  });
+})();
+
 // A picker that is the whole form - the loader filters, the run stats toggle -
 // submits itself when it changes, so choosing is one gesture rather than two.
 // The button stays in the markup and is only hidden here: without JS it is
