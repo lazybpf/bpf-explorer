@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -47,7 +48,10 @@ func (fakeRuntime) PodSandboxStatus(_ context.Context, r *cri.PodSandboxStatusRe
 	if r.GetPodSandboxId() != "new" || !r.GetVerbose() {
 		return nil, fmt.Errorf("unexpected status request %+v", r)
 	}
-	return &cri.PodSandboxStatusResponse{Info: map[string]string{"info": `{"pid":42,"cniResult":{"Interfaces":{"eth0":{"IPConfigs":[{"IP":"10.244.0.5","Gateway":"10.244.0.1"}],"Mac":"aa:bb:cc:dd:ee:ff","Sandbox":"/var/run/netns/cni-1"}},"DNS":[{},{}],"Routes":null}}`}}, nil
+	return &cri.PodSandboxStatusResponse{
+		Status: &cri.PodSandboxStatus{Network: &cri.PodSandboxNetworkStatus{
+			Ip: "10.244.0.5", AdditionalIps: []*cri.PodIP{{Ip: "fd00:10:244::5"}}}},
+		Info: map[string]string{"info": `{"pid":42,"cniResult":{"Interfaces":{"eth0":{"IPConfigs":[{"IP":"10.244.0.5","Gateway":"10.244.0.1"}],"Mac":"aa:bb:cc:dd:ee:ff","Sandbox":"/var/run/netns/cni-1"}},"DNS":[{},{}],"Routes":null}}`}}, nil
 }
 
 // TestListCRIPods checks that the runtime is found by its socket under pid 1's
@@ -91,6 +95,9 @@ func TestListCRIPods(t *testing.T) {
 	}
 	if r := web.CNIResult; r == nil || r.Err != "" || len(r.Interfaces) != 1 || r.Interfaces[0].IPs[0].IP != "10.244.0.5" {
 		t.Errorf("expected web's CNI result, got %+v", r)
+	}
+	if !slices.Equal(web.RuntimeIPs, []string{"10.244.0.5", "fd00:10:244::5"}) {
+		t.Errorf("expected web's runtime IPs, got %v", web.RuntimeIPs)
 	}
 	if got.Pods[1].State != "NotReady" || got.Pods[1].CNIResult != nil {
 		t.Errorf("expected coredns NotReady and not asked for its status, got %+v", got.Pods[1])

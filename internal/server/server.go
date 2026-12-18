@@ -593,6 +593,7 @@ func (s *Server) ListCRIPods(ctx context.Context, _ *pb.ListCRIPodsRequest) (*pb
 			State:             p.State,
 			CreatedAtUnixNano: p.CreatedAt,
 			RuntimeHandler:    p.Runtime,
+			RuntimeIps:        p.RuntimeIPs,
 		}
 		if c := p.CNIResult; c != nil {
 			pod.CniResult = &pb.CNIResult{

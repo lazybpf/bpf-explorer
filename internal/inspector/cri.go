@@ -48,6 +48,9 @@ type CRIPod struct {
 	Containers []CRIContainer
 	Network    *PodNetwork // nil when no process of the pod is running
 	CNIResult  *CNIResult  // nil when the runtime reported none
+	// RuntimeIPs are the pod's IPs from PodSandboxStatus, as the kubelet
+	// copies them into status.podIPs.
+	RuntimeIPs []string
 }
 
 // CRIContainer is one container in a pod.
@@ -118,7 +121,7 @@ func listCRIPods(ctx context.Context, procRoot, root string) CRIPods {
 		return out
 	}
 	out.Pods = groupCRIPods(sandboxes.GetItems(), containers.GetContainers())
-	addCNIResults(ctx, rt, out.Pods)
+	addSandboxStatuses(ctx, rt, out.Pods)
 	out.NetworkNote = attachPodNetworks(procRoot, out.Pods)
 	return out
 }

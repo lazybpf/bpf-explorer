@@ -770,6 +770,11 @@ message CRIPod {
   // Only containerd reports it; unset for other runtimes, for a pod that is
   // not Ready, and for one on the node's network, where CNI does not run.
   CNIResult cni_result = 10;
+  // The pod's IPs as the runtime reports them in PodSandboxStatus - its
+  // network.ip, then additional_ips - which the kubelet copies into the pod's
+  // status.podIPs. Empty for a pod that is not Ready or is on the node's
+  // network.
+  repeated string runtime_ips = 11;
 }
 
 // CNIResult is containerd's record of the CNI chain's result: every

@@ -67,10 +67,10 @@ type sandboxInfo struct {
 	} `json:"cniResult"`
 }
 
-// addCNIResults asks the runtime for each Ready pod's verbose status and keeps
-// its CNI result. A pod that is not Ready is skipped: its namespace is gone,
-// and so are the interfaces the result names.
-func addCNIResults(ctx context.Context, rt cri.RuntimeServiceClient, pods []CRIPod) {
+// addSandboxStatuses asks the runtime for each Ready pod's verbose status and
+// keeps its IPs and CNI result. A pod that is not Ready is skipped: its
+// namespace is gone, and so are the interfaces the result names.
+func addSandboxStatuses(ctx context.Context, rt cri.RuntimeServiceClient, pods []CRIPod) {
 	for i := range pods {
 		p := &pods[i]
 		if p.State != "Ready" {
@@ -80,6 +80,12 @@ func addCNIResults(ctx context.Context, rt cri.RuntimeServiceClient, pods []CRIP
 		if err != nil {
 			p.CNIResult = &CNIResult{Err: err.Error()}
 			continue
+		}
+		if ip := st.GetStatus().GetNetwork().GetIp(); ip != "" {
+			p.RuntimeIPs = append(p.RuntimeIPs, ip)
+		}
+		for _, ip := range st.GetStatus().GetNetwork().GetAdditionalIps() {
+			p.RuntimeIPs = append(p.RuntimeIPs, ip.GetIp())
 		}
 		p.CNIResult = parseCNIResult(st.GetInfo()["info"])
 	}

@@ -60,10 +60,10 @@ func newCRIView(res *pb.ListCRIPodsResponse) *criView {
 }
 
 // podNetOpens reports whether a pod's row opens onto its network: there are
-// interfaces to list, a reason there are none, or a CNI result. A pod on the
-// node's network says so on its row instead.
+// interfaces to list, a reason there are none, IPs from the runtime, or a CNI
+// result. A pod on the node's network says so on its row instead.
 func podNetOpens(p *pb.CRIPod) bool {
-	if p.GetCniResult() != nil {
+	if p.GetCniResult() != nil || len(p.GetRuntimeIps()) > 0 {
 		return true
 	}
 	n := p.GetNetwork()
@@ -93,6 +93,21 @@ func podIPs(n *pb.PodNetwork) []string {
 	out := make([]string, len(ips))
 	for i, ip := range ips {
 		out[i] = ip.String()
+	}
+	return out
+}
+
+// cniGateways is the Gateway cell of an interface in a CNI result: each IP's
+// gateway, in the IPs' order and "-" for one without, so a gateway stays
+// beside its IP. None at all when no IP has one, so loopback's two addresses
+// show one dash rather than two.
+func cniGateways(ips []*pb.CNIIPConfig) []string {
+	if !slices.ContainsFunc(ips, func(ip *pb.CNIIPConfig) bool { return ip.GetGateway() != "" }) {
+		return nil
+	}
+	out := make([]string, len(ips))
+	for i, ip := range ips {
+		out[i] = cmp.Or(ip.GetGateway(), "-")
 	}
 	return out
 }

@@ -45,7 +45,9 @@
     {{if podNetOpens .}}
     {{/* Shown while the pod's name is open; see tr.cfg-content. */}}
     <tr class="cfg-content"><td colspan="9">{{with .Network}}
-      <p class="muted">netns {{.NetnsInode}}{{with .NetnsName}} {{.}}{{end}} &middot; pid <a href="/nodes/{{$.Node}}/utils/pid?pid={{.Pid}}" title="Describe this process">{{.Pid}}</a></p>
+      <p class="muted">netns {{.NetnsInode}}{{with .NetnsName}} {{.}}{{end}} &middot; pid <a href="/nodes/{{$.Node}}/utils/pid?pid={{.Pid}}" title="Describe this process">{{.Pid}}</a></p>{{end}}
+      {{with .RuntimeIps}}<p><span class="muted" title="Pod IPs the runtime reports to the kubelet">runtime IPs</span> {{range $i, $ip := .}}{{if $i}}, {{end}}{{$ip}}{{end}}</p>{{end}}
+      {{with .Network}}
       {{with .Error}}<p class="err">{{.}}</p>{{end}}
       {{with .Devices}}
       <table>
@@ -97,13 +99,13 @@
             <td>{{with .Sandbox}}{{.}}{{else}}<span class="muted">node</span>{{end}}</td>
             <td>{{with .Mac}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
             <td>{{range $i, $ip := .Ips}}{{if $i}}, {{end}}{{$ip.Ip}}{{else}}<span class="muted">-</span>{{end}}</td>
-            <td>{{range $i, $ip := .Ips}}{{if $i}}, {{end}}{{with $ip.Gateway}}{{.}}{{else}}<span class="muted">-</span>{{end}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{range $i, $g := cniGateways .Ips}}{{if $i}}, {{end}}{{$g}}{{else}}<span class="muted">-</span>{{end}}</td>
           </tr>
         {{end}}
         </tbody>
       </table>
       {{end}}
-      {{if .Routes}}<p><span class="muted">routes</span> {{range $i, $r := .Routes}}{{if $i}}, {{end}}{{$r.Dst}}{{with $r.Gw}} via {{.}}{{end}}{{end}}</p>{{end}}
+      {{if .Routes}}<p><span class="muted">routes</span> {{range $i, $r := .Routes}}{{if $i}}; {{end}}{{$r.Dst}}{{with $r.Gw}} via {{.}}{{end}}{{end}}</p>{{end}}
       {{if or .Nameservers .Search .Domain}}<p><span class="muted">dns</span> {{range $i, $n := .Nameservers}}{{if $i}}, {{end}}{{$n}}{{end}}{{with .Domain}} <span class="muted">domain</span> {{.}}{{end}}{{with .Search}} <span class="muted">search</span> {{range $i, $s := .}}{{if $i}}, {{end}}{{$s}}{{end}}{{end}}</p>{{end}}
     {{end}}</td></tr>
     {{end}}

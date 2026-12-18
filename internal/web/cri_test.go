@@ -1,6 +1,7 @@
 package web
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,13 +72,16 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 							Addrs: []string{"fd00:10:244::5/64", "fe80::a8bb:ccff:fedd:eeff/64", "10.244.0.5/24"},
 							Peer:  &pb.NetPeer{Name: "veth1a2b", Ifindex: 9, Master: "cni0"}},
 					}},
+				RuntimeIps: []string{"10.244.0.5", "fd00:10:244::5"},
 				CniResult: &pb.CNIResult{
 					Interfaces: []*pb.CNIInterface{
 						{Name: "eth0", Mac: "aa:bb:cc:dd:ee:ff", Sandbox: "/var/run/netns/cni-1a2b",
 							Ips: []*pb.CNIIPConfig{{Ip: "10.244.0.5", Gateway: "10.244.0.1"}}},
+						{Name: "lo", Mac: "00:00:00:00:00:00", Sandbox: "/var/run/netns/cni-1a2b",
+							Ips: []*pb.CNIIPConfig{{Ip: "127.0.0.1"}, {Ip: "::1"}}},
 						{Name: "cni0", Mac: "26:d1:2d:45:a2:1c"},
 					},
-					Routes:      []*pb.CNIRoute{{Dst: "10.244.0.0/16", Gw: "10.244.0.1"}},
+					Routes:      []*pb.CNIRoute{{Dst: "10.244.0.0/16"}, {Dst: "0.0.0.0/0", Gw: "10.244.0.1"}},
 					Nameservers: []string{"10.96.0.10"},
 				}},
 			{Id: "s2", Name: "kube-proxy-x", Namespace: "kube-system", State: "Ready",
@@ -96,8 +100,10 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 		`<td>/var/run/netns/cni-1a2b</td>`,
 		`<td><span class="muted">node</span></td>`,
 		"<td>10.244.0.5</td>\n            <td>10.244.0.1</td>",
-		`<span class="muted">routes</span> 10.244.0.0/16 via 10.244.0.1`,
+		`<span class="muted">routes</span> 10.244.0.0/16; 0.0.0.0/0 via 10.244.0.1`,
+		"<td>127.0.0.1, ::1</td>\n            <td><span class=\"muted\">-</span></td>",
 		`<span class="muted">dns</span> 10.96.0.10`,
+		`<p><span class="muted" title="Pod IPs the runtime reports to the kubelet">runtime IPs</span> 10.244.0.5, fd00:10:244::5</p>`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected the page to contain %q\n%s", want, out)
@@ -105,5 +111,22 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 	}
 	if n := strings.Count(out, `<tr class="cfg-content">`); n != 1 {
 		t.Errorf("expected one pod to open onto its network, got %d", n)
+	}
+}
+
+// TestCNIGateways checks that a gateway stays beside its IP, and that an
+// interface with no gateway at all gets none.
+func TestCNIGateways(t *testing.T) {
+	for _, tc := range []struct {
+		ips  []*pb.CNIIPConfig
+		want []string
+	}{
+		{[]*pb.CNIIPConfig{{Ip: "127.0.0.1"}, {Ip: "::1"}}, nil},
+		{[]*pb.CNIIPConfig{{Ip: "10.244.0.5", Gateway: "10.244.0.1"}}, []string{"10.244.0.1"}},
+		{[]*pb.CNIIPConfig{{Ip: "10.244.0.5"}, {Ip: "fd00::5", Gateway: "fd00::1"}}, []string{"-", "fd00::1"}},
+	} {
+		if got := cniGateways(tc.ips); !slices.Equal(got, tc.want) {
+			t.Errorf("cniGateways(%v) = %q, want %q", tc.ips, got, tc.want)
+		}
 	}
 }

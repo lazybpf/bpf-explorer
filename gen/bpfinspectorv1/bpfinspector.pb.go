@@ -4653,7 +4653,12 @@ type CRIPod struct {
 	// the runtime's verbose PodSandboxStatus (crictl inspectp's cniResult).
 	// Only containerd reports it; unset for other runtimes, for a pod that is
 	// not Ready, and for one on the node's network, where CNI does not run.
-	CniResult     *CNIResult `protobuf:"bytes,10,opt,name=cni_result,json=cniResult,proto3" json:"cni_result,omitempty"`
+	CniResult *CNIResult `protobuf:"bytes,10,opt,name=cni_result,json=cniResult,proto3" json:"cni_result,omitempty"`
+	// The pod's IPs as the runtime reports them in PodSandboxStatus - its
+	// network.ip, then additional_ips - which the kubelet copies into the pod's
+	// status.podIPs. Empty for a pod that is not Ready or is on the node's
+	// network.
+	RuntimeIps    []string `protobuf:"bytes,11,rep,name=runtime_ips,json=runtimeIps,proto3" json:"runtime_ips,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4754,6 +4759,13 @@ func (x *CRIPod) GetNetwork() *PodNetwork {
 func (x *CRIPod) GetCniResult() *CNIResult {
 	if x != nil {
 		return x.CniResult
+	}
+	return nil
+}
+
+func (x *CRIPod) GetRuntimeIps() []string {
+	if x != nil {
+		return x.RuntimeIps
 	}
 	return nil
 }
@@ -5583,7 +5595,7 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	"\x04pods\x18\x04 \x03(\v2\x17.bpfinspector.v1.CRIPodR\x04pods\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x12\x14\n" +
 	"\x05error\x18\x06 \x01(\tR\x05error\x12!\n" +
-	"\fnetwork_note\x18\a \x01(\tR\vnetworkNote\"\x85\x03\n" +
+	"\fnetwork_note\x18\a \x01(\tR\vnetworkNote\"\xa6\x03\n" +
 	"\x06CRIPod\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
@@ -5598,7 +5610,9 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	"\anetwork\x18\t \x01(\v2\x1b.bpfinspector.v1.PodNetworkR\anetwork\x129\n" +
 	"\n" +
 	"cni_result\x18\n" +
-	" \x01(\v2\x1a.bpfinspector.v1.CNIResultR\tcniResult\"\xe5\x01\n" +
+	" \x01(\v2\x1a.bpfinspector.v1.CNIResultR\tcniResult\x12\x1f\n" +
+	"\vruntime_ips\x18\v \x03(\tR\n" +
+	"runtimeIps\"\xe5\x01\n" +
 	"\tCNIResult\x12=\n" +
 	"\n" +
 	"interfaces\x18\x01 \x03(\v2\x1d.bpfinspector.v1.CNIInterfaceR\n" +
