@@ -70,7 +70,16 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 							LinkType: "ether", Address: "aa:bb:cc:dd:ee:ff",
 							Addrs: []string{"fd00:10:244::5/64", "fe80::a8bb:ccff:fedd:eeff/64", "10.244.0.5/24"},
 							Peer:  &pb.NetPeer{Name: "veth1a2b", Ifindex: 9, Master: "cni0"}},
-					}}},
+					}},
+				CniResult: &pb.CNIResult{
+					Interfaces: []*pb.CNIInterface{
+						{Name: "eth0", Mac: "aa:bb:cc:dd:ee:ff", Sandbox: "/var/run/netns/cni-1a2b",
+							Ips: []*pb.CNIIPConfig{{Ip: "10.244.0.5", Gateway: "10.244.0.1"}}},
+						{Name: "cni0", Mac: "26:d1:2d:45:a2:1c"},
+					},
+					Routes:      []*pb.CNIRoute{{Dst: "10.244.0.0/16", Gw: "10.244.0.1"}},
+					Nameservers: []string{"10.96.0.10"},
+				}},
 			{Id: "s2", Name: "kube-proxy-x", Namespace: "kube-system", State: "Ready",
 				Network: &pb.PodNetwork{NetnsInode: 4026531840, Pid: 900, HostNetwork: true}},
 		},
@@ -84,6 +93,11 @@ func TestCRIPageShowsPodNetwork(t *testing.T) {
 		`<td>10.244.0.5, fd00:10:244::5</td>`,
 		`<a href="/nodes/node-a/utils/net#dev-9" title="Show it on the net page">veth1a2b</a> <span class="muted">on cni0</span>`,
 		`<span class="name">kube-proxy-x</span> <span class="muted" title="Uses the node's network interfaces">host network</span>`,
+		`<td>/var/run/netns/cni-1a2b</td>`,
+		`<td><span class="muted">node</span></td>`,
+		"<td>10.244.0.5</td>\n            <td>10.244.0.1</td>",
+		`<span class="muted">routes</span> 10.244.0.0/16 via 10.244.0.1`,
+		`<span class="muted">dns</span> 10.96.0.10`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected the page to contain %q\n%s", want, out)

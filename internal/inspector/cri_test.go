@@ -2,6 +2,7 @@ package inspector
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -39,6 +40,14 @@ func (fakeRuntime) ListContainers(context.Context, *cri.ListContainersRequest) (
 		{Id: "c3", PodSandboxId: "gone", State: cri.ContainerState_CONTAINER_CREATED,
 			Metadata: &cri.ContainerMetadata{Name: "orphan"}},
 	}}, nil
+}
+
+// PodSandboxStatus answers only the Ready pod, with containerd's verbose info.
+func (fakeRuntime) PodSandboxStatus(_ context.Context, r *cri.PodSandboxStatusRequest) (*cri.PodSandboxStatusResponse, error) {
+	if r.GetPodSandboxId() != "new" || !r.GetVerbose() {
+		return nil, fmt.Errorf("unexpected status request %+v", r)
+	}
+	return &cri.PodSandboxStatusResponse{Info: map[string]string{"info": `{"pid":42,"cniResult":{"Interfaces":{"eth0":{"IPConfigs":[{"IP":"10.244.0.5","Gateway":"10.244.0.1"}],"Mac":"aa:bb:cc:dd:ee:ff","Sandbox":"/var/run/netns/cni-1"}},"DNS":[{},{}],"Routes":null}}`}}, nil
 }
 
 // TestListCRIPods checks that the runtime is found by its socket under pid 1's
@@ -80,8 +89,11 @@ func TestListCRIPods(t *testing.T) {
 		web.Containers[1].State != "Running" || web.Containers[1].Image != "nginx:1.27" || web.Containers[1].ImageRef != "sha256:abc" {
 		t.Errorf("expected web's two attempts in order, got %+v", web.Containers)
 	}
-	if got.Pods[1].State != "NotReady" {
-		t.Errorf("expected coredns NotReady, got %+v", got.Pods[1])
+	if r := web.CNIResult; r == nil || r.Err != "" || len(r.Interfaces) != 1 || r.Interfaces[0].IPs[0].IP != "10.244.0.5" {
+		t.Errorf("expected web's CNI result, got %+v", r)
+	}
+	if got.Pods[1].State != "NotReady" || got.Pods[1].CNIResult != nil {
+		t.Errorf("expected coredns NotReady and not asked for its status, got %+v", got.Pods[1])
 	}
 	if o := got.Pods[2]; o.ID != "gone" || o.Name != "" || len(o.Containers) != 1 || o.Containers[0].State != "Created" {
 		t.Errorf("expected the orphaned container under a pod known by ID, got %+v", o)

@@ -60,9 +60,13 @@ func newCRIView(res *pb.ListCRIPodsResponse) *criView {
 }
 
 // podNetOpens reports whether a pod's row opens onto its network: there are
-// interfaces to list, or a reason there are none. A pod on the node's network
-// says so on its row instead.
-func podNetOpens(n *pb.PodNetwork) bool {
+// interfaces to list, a reason there are none, or a CNI result. A pod on the
+// node's network says so on its row instead.
+func podNetOpens(p *pb.CRIPod) bool {
+	if p.GetCniResult() != nil {
+		return true
+	}
+	n := p.GetNetwork()
 	return n != nil && !n.GetHostNetwork() && (len(n.GetDevices()) > 0 || n.GetError() != "")
 }
 

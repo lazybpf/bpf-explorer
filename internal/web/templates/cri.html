@@ -32,7 +32,7 @@
   <tbody>
   {{range .Pods}}
     <tr>
-      <td>{{if podNetOpens .Network}}<details class="cfg"><summary title="Show the pod's network interfaces">{{template "criname" .}}</summary></details>{{else}}{{template "criname" .}}{{end}}{{if and .Network .Network.HostNetwork}} <span class="muted" title="Uses the node's network interfaces">host network</span>{{end}}</td>
+      <td>{{if podNetOpens .}}<details class="cfg"><summary title="Show the pod's network interfaces">{{template "criname" .}}</summary></details>{{else}}{{template "criname" .}}{{end}}{{if and .Network .Network.HostNetwork}} <span class="muted" title="Uses the node's network interfaces">host network</span>{{end}}</td>
       <td>{{with .Namespace}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{if eq .State "Ready"}}{{.State}}{{else}}<span class="muted">{{with .State}}{{.}}{{else}}-{{end}}</span>{{end}}</td>
       <td>{{.Attempt}}</td>
@@ -42,7 +42,7 @@
       <td><span class="muted">-</span></td>
       <td>{{with .RuntimeHandler}}{{.}}{{else}}<span class="muted">(default)</span>{{end}}</td>
     </tr>
-    {{if podNetOpens .Network}}
+    {{if podNetOpens .}}
     {{/* Shown while the pod's name is open; see tr.cfg-content. */}}
     <tr class="cfg-content"><td colspan="9">{{with .Network}}
       <p class="muted">netns {{.NetnsInode}}{{with .NetnsName}} {{.}}{{end}} &middot; pid <a href="/nodes/{{$.Node}}/utils/pid?pid={{.Pid}}" title="Describe this process">{{.Pid}}</a></p>
@@ -77,6 +77,34 @@
         </tbody>
       </table>
       {{end}}
+    {{end}}
+    {{with .CniResult}}
+      <p class="muted" title="What the CNI plugins reported when the pod was set up">CNI result</p>
+      {{with .Error}}<p class="err">{{.}}</p>{{end}}
+      {{with .Interfaces}}
+      <table>
+        <thead><tr>
+          <th>Interface</th>
+          <th title="Network namespace it was created in">Netns</th>
+          <th>Address</th>
+          <th>IP</th>
+          <th>Gateway</th>
+        </tr></thead>
+        <tbody>
+        {{range .}}
+          <tr>
+            <td><span class="name">{{.Name}}</span></td>
+            <td>{{with .Sandbox}}{{.}}{{else}}<span class="muted">node</span>{{end}}</td>
+            <td>{{with .Mac}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{range $i, $ip := .Ips}}{{if $i}}, {{end}}{{$ip.Ip}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{range $i, $ip := .Ips}}{{if $i}}, {{end}}{{with $ip.Gateway}}{{.}}{{else}}<span class="muted">-</span>{{end}}{{else}}<span class="muted">-</span>{{end}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{end}}
+      {{if .Routes}}<p><span class="muted">routes</span> {{range $i, $r := .Routes}}{{if $i}}, {{end}}{{$r.Dst}}{{with $r.Gw}} via {{.}}{{end}}{{end}}</p>{{end}}
+      {{if or .Nameservers .Search .Domain}}<p><span class="muted">dns</span> {{range $i, $n := .Nameservers}}{{if $i}}, {{end}}{{$n}}{{end}}{{with .Domain}} <span class="muted">domain</span> {{.}}{{end}}{{with .Search}} <span class="muted">search</span> {{range $i, $s := .}}{{if $i}}, {{end}}{{$s}}{{end}}{{end}}</p>{{end}}
     {{end}}</td></tr>
     {{end}}
     {{range $c := .Containers}}

@@ -4648,7 +4648,12 @@ type CRIPod struct {
 	Containers        []*CRIContainer        `protobuf:"bytes,8,rep,name=containers,proto3" json:"containers,omitempty"`
 	// The pod sandbox's network namespace and its interfaces. Unset when no
 	// process of the pod is running, so there is no namespace to enter.
-	Network       *PodNetwork `protobuf:"bytes,9,opt,name=network,proto3" json:"network,omitempty"`
+	Network *PodNetwork `protobuf:"bytes,9,opt,name=network,proto3" json:"network,omitempty"`
+	// What the CNI plugins reported when the runtime set the sandbox up, from
+	// the runtime's verbose PodSandboxStatus (crictl inspectp's cniResult).
+	// Only containerd reports it; unset for other runtimes, for a pod that is
+	// not Ready, and for one on the node's network, where CNI does not run.
+	CniResult     *CNIResult `protobuf:"bytes,10,opt,name=cni_result,json=cniResult,proto3" json:"cni_result,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4746,6 +4751,276 @@ func (x *CRIPod) GetNetwork() *PodNetwork {
 	return nil
 }
 
+func (x *CRIPod) GetCniResult() *CNIResult {
+	if x != nil {
+		return x.CniResult
+	}
+	return nil
+}
+
+// CNIResult is containerd's record of the CNI chain's result: every
+// interface a plugin said it made, in the pod or on the node, and the routes
+// and DNS it handed back.
+type CNIResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Interfaces    []*CNIInterface        `protobuf:"bytes,1,rep,name=interfaces,proto3" json:"interfaces,omitempty"` // the pod's first, then the node's, each by name
+	Routes        []*CNIRoute            `protobuf:"bytes,2,rep,name=routes,proto3" json:"routes,omitempty"`
+	Nameservers   []string               `protobuf:"bytes,3,rep,name=nameservers,proto3" json:"nameservers,omitempty"`
+	Search        []string               `protobuf:"bytes,4,rep,name=search,proto3" json:"search,omitempty"`
+	Domain        string                 `protobuf:"bytes,5,opt,name=domain,proto3" json:"domain,omitempty"`
+	Error         string                 `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"` // why the status could not be asked or read
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CNIResult) Reset() {
+	*x = CNIResult{}
+	mi := &file_proto_bpfinspector_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CNIResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CNIResult) ProtoMessage() {}
+
+func (x *CNIResult) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_bpfinspector_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CNIResult.ProtoReflect.Descriptor instead.
+func (*CNIResult) Descriptor() ([]byte, []int) {
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *CNIResult) GetInterfaces() []*CNIInterface {
+	if x != nil {
+		return x.Interfaces
+	}
+	return nil
+}
+
+func (x *CNIResult) GetRoutes() []*CNIRoute {
+	if x != nil {
+		return x.Routes
+	}
+	return nil
+}
+
+func (x *CNIResult) GetNameservers() []string {
+	if x != nil {
+		return x.Nameservers
+	}
+	return nil
+}
+
+func (x *CNIResult) GetSearch() []string {
+	if x != nil {
+		return x.Search
+	}
+	return nil
+}
+
+func (x *CNIResult) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *CNIResult) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type CNIInterface struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // "eth0", "cni0", "veth1a2b3c4d"
+	Mac   string                 `protobuf:"bytes,2,opt,name=mac,proto3" json:"mac,omitempty"`
+	// The network namespace path it was made in, e.g. /var/run/netns/cni-...;
+	// empty for an interface on the node.
+	Sandbox       string         `protobuf:"bytes,3,opt,name=sandbox,proto3" json:"sandbox,omitempty"`
+	Ips           []*CNIIPConfig `protobuf:"bytes,4,rep,name=ips,proto3" json:"ips,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CNIInterface) Reset() {
+	*x = CNIInterface{}
+	mi := &file_proto_bpfinspector_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CNIInterface) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CNIInterface) ProtoMessage() {}
+
+func (x *CNIInterface) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_bpfinspector_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CNIInterface.ProtoReflect.Descriptor instead.
+func (*CNIInterface) Descriptor() ([]byte, []int) {
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *CNIInterface) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CNIInterface) GetMac() string {
+	if x != nil {
+		return x.Mac
+	}
+	return ""
+}
+
+func (x *CNIInterface) GetSandbox() string {
+	if x != nil {
+		return x.Sandbox
+	}
+	return ""
+}
+
+func (x *CNIInterface) GetIps() []*CNIIPConfig {
+	if x != nil {
+		return x.Ips
+	}
+	return nil
+}
+
+type CNIIPConfig struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ip            string                 `protobuf:"bytes,1,opt,name=ip,proto3" json:"ip,omitempty"` // bare, without the prefix length
+	Gateway       string                 `protobuf:"bytes,2,opt,name=gateway,proto3" json:"gateway,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CNIIPConfig) Reset() {
+	*x = CNIIPConfig{}
+	mi := &file_proto_bpfinspector_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CNIIPConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CNIIPConfig) ProtoMessage() {}
+
+func (x *CNIIPConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_bpfinspector_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CNIIPConfig.ProtoReflect.Descriptor instead.
+func (*CNIIPConfig) Descriptor() ([]byte, []int) {
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *CNIIPConfig) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *CNIIPConfig) GetGateway() string {
+	if x != nil {
+		return x.Gateway
+	}
+	return ""
+}
+
+// CNIRoute is a route a plugin put in the pod. The rest of a CNI route - mtu,
+// advmss, priority, table, scope - is left out.
+type CNIRoute struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Dst           string                 `protobuf:"bytes,1,opt,name=dst,proto3" json:"dst,omitempty"` // "10.244.0.0/16"
+	Gw            string                 `protobuf:"bytes,2,opt,name=gw,proto3" json:"gw,omitempty"`   // empty for a route out the interface
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CNIRoute) Reset() {
+	*x = CNIRoute{}
+	mi := &file_proto_bpfinspector_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CNIRoute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CNIRoute) ProtoMessage() {}
+
+func (x *CNIRoute) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_bpfinspector_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CNIRoute.ProtoReflect.Descriptor instead.
+func (*CNIRoute) Descriptor() ([]byte, []int) {
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *CNIRoute) GetDst() string {
+	if x != nil {
+		return x.Dst
+	}
+	return ""
+}
+
+func (x *CNIRoute) GetGw() string {
+	if x != nil {
+		return x.Gw
+	}
+	return ""
+}
+
 // PodNetwork is a pod's network namespace as `ip -d link show` sees it from
 // inside: the agent finds a process of the pod by the sandbox or container ID
 // in its cgroup path, and enters that process's namespace. It is what the CNI
@@ -4769,7 +5044,7 @@ type PodNetwork struct {
 
 func (x *PodNetwork) Reset() {
 	*x = PodNetwork{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[61]
+	mi := &file_proto_bpfinspector_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4781,7 +5056,7 @@ func (x *PodNetwork) String() string {
 func (*PodNetwork) ProtoMessage() {}
 
 func (x *PodNetwork) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[61]
+	mi := &file_proto_bpfinspector_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4794,7 +5069,7 @@ func (x *PodNetwork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PodNetwork.ProtoReflect.Descriptor instead.
 func (*PodNetwork) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{61}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *PodNetwork) GetNetnsInode() uint64 {
@@ -4854,7 +5129,7 @@ type CRIContainer struct {
 
 func (x *CRIContainer) Reset() {
 	*x = CRIContainer{}
-	mi := &file_proto_bpfinspector_proto_msgTypes[62]
+	mi := &file_proto_bpfinspector_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4866,7 +5141,7 @@ func (x *CRIContainer) String() string {
 func (*CRIContainer) ProtoMessage() {}
 
 func (x *CRIContainer) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_bpfinspector_proto_msgTypes[62]
+	mi := &file_proto_bpfinspector_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4879,7 +5154,7 @@ func (x *CRIContainer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CRIContainer.ProtoReflect.Descriptor instead.
 func (*CRIContainer) Descriptor() ([]byte, []int) {
-	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{62}
+	return file_proto_bpfinspector_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *CRIContainer) GetId() string {
@@ -5308,7 +5583,7 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	"\x04pods\x18\x04 \x03(\v2\x17.bpfinspector.v1.CRIPodR\x04pods\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x12\x14\n" +
 	"\x05error\x18\x06 \x01(\tR\x05error\x12!\n" +
-	"\fnetwork_note\x18\a \x01(\tR\vnetworkNote\"\xca\x02\n" +
+	"\fnetwork_note\x18\a \x01(\tR\vnetworkNote\"\x85\x03\n" +
 	"\x06CRIPod\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
@@ -5320,7 +5595,30 @@ const file_proto_bpfinspector_proto_rawDesc = "" +
 	"\n" +
 	"containers\x18\b \x03(\v2\x1d.bpfinspector.v1.CRIContainerR\n" +
 	"containers\x125\n" +
-	"\anetwork\x18\t \x01(\v2\x1b.bpfinspector.v1.PodNetworkR\anetwork\"\xcd\x01\n" +
+	"\anetwork\x18\t \x01(\v2\x1b.bpfinspector.v1.PodNetworkR\anetwork\x129\n" +
+	"\n" +
+	"cni_result\x18\n" +
+	" \x01(\v2\x1a.bpfinspector.v1.CNIResultR\tcniResult\"\xe5\x01\n" +
+	"\tCNIResult\x12=\n" +
+	"\n" +
+	"interfaces\x18\x01 \x03(\v2\x1d.bpfinspector.v1.CNIInterfaceR\n" +
+	"interfaces\x121\n" +
+	"\x06routes\x18\x02 \x03(\v2\x19.bpfinspector.v1.CNIRouteR\x06routes\x12 \n" +
+	"\vnameservers\x18\x03 \x03(\tR\vnameservers\x12\x16\n" +
+	"\x06search\x18\x04 \x03(\tR\x06search\x12\x16\n" +
+	"\x06domain\x18\x05 \x01(\tR\x06domain\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\"~\n" +
+	"\fCNIInterface\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03mac\x18\x02 \x01(\tR\x03mac\x12\x18\n" +
+	"\asandbox\x18\x03 \x01(\tR\asandbox\x12.\n" +
+	"\x03ips\x18\x04 \x03(\v2\x1c.bpfinspector.v1.CNIIPConfigR\x03ips\"7\n" +
+	"\vCNIIPConfig\x12\x0e\n" +
+	"\x02ip\x18\x01 \x01(\tR\x02ip\x12\x18\n" +
+	"\agateway\x18\x02 \x01(\tR\agateway\",\n" +
+	"\bCNIRoute\x12\x10\n" +
+	"\x03dst\x18\x01 \x01(\tR\x03dst\x12\x0e\n" +
+	"\x02gw\x18\x02 \x01(\tR\x02gw\"\xcd\x01\n" +
 	"\n" +
 	"PodNetwork\x12\x1f\n" +
 	"\vnetns_inode\x18\x01 \x01(\x04R\n" +
@@ -5371,7 +5669,7 @@ func file_proto_bpfinspector_proto_rawDescGZIP() []byte {
 	return file_proto_bpfinspector_proto_rawDescData
 }
 
-var file_proto_bpfinspector_proto_msgTypes = make([]protoimpl.MessageInfo, 64)
+var file_proto_bpfinspector_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
 var file_proto_bpfinspector_proto_goTypes = []any{
 	(*MapInfo)(nil),                      // 0: bpfinspector.v1.MapInfo
 	(*ListMapsRequest)(nil),              // 1: bpfinspector.v1.ListMapsRequest
@@ -5434,9 +5732,13 @@ var file_proto_bpfinspector_proto_goTypes = []any{
 	(*ListCRIPodsRequest)(nil),           // 58: bpfinspector.v1.ListCRIPodsRequest
 	(*ListCRIPodsResponse)(nil),          // 59: bpfinspector.v1.ListCRIPodsResponse
 	(*CRIPod)(nil),                       // 60: bpfinspector.v1.CRIPod
-	(*PodNetwork)(nil),                   // 61: bpfinspector.v1.PodNetwork
-	(*CRIContainer)(nil),                 // 62: bpfinspector.v1.CRIContainer
-	nil,                                  // 63: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
+	(*CNIResult)(nil),                    // 61: bpfinspector.v1.CNIResult
+	(*CNIInterface)(nil),                 // 62: bpfinspector.v1.CNIInterface
+	(*CNIIPConfig)(nil),                  // 63: bpfinspector.v1.CNIIPConfig
+	(*CNIRoute)(nil),                     // 64: bpfinspector.v1.CNIRoute
+	(*PodNetwork)(nil),                   // 65: bpfinspector.v1.PodNetwork
+	(*CRIContainer)(nil),                 // 66: bpfinspector.v1.CRIContainer
+	nil,                                  // 67: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
 }
 var file_proto_bpfinspector_proto_depIdxs = []int32{
 	6,  // 0: bpfinspector.v1.MapInfo.pids:type_name -> bpfinspector.v1.ProcessRef
@@ -5453,7 +5755,7 @@ var file_proto_bpfinspector_proto_depIdxs = []int32{
 	21, // 11: bpfinspector.v1.ResolveInodeResponse.walk:type_name -> bpfinspector.v1.WalkStats
 	36, // 12: bpfinspector.v1.DescribeProcessResponse.namespaces:type_name -> bpfinspector.v1.Namespace
 	29, // 13: bpfinspector.v1.DescribeProcessResponse.resources:type_name -> bpfinspector.v1.ProcessResources
-	63, // 14: bpfinspector.v1.GetProcessResourcesResponse.resources:type_name -> bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
+	67, // 14: bpfinspector.v1.GetProcessResourcesResponse.resources:type_name -> bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry
 	30, // 15: bpfinspector.v1.ProcessResources.cgroup:type_name -> bpfinspector.v1.CgroupResources
 	33, // 16: bpfinspector.v1.DescribeNodeResponse.kernel:type_name -> bpfinspector.v1.Kernel
 	34, // 17: bpfinspector.v1.DescribeNodeResponse.cgroups:type_name -> bpfinspector.v1.Cgroups
@@ -5472,49 +5774,53 @@ var file_proto_bpfinspector_proto_depIdxs = []int32{
 	53, // 30: bpfinspector.v1.NetDevice.peer:type_name -> bpfinspector.v1.NetPeer
 	57, // 31: bpfinspector.v1.ListCNIConfigsResponse.configs:type_name -> bpfinspector.v1.CNIConfig
 	60, // 32: bpfinspector.v1.ListCRIPodsResponse.pods:type_name -> bpfinspector.v1.CRIPod
-	62, // 33: bpfinspector.v1.CRIPod.containers:type_name -> bpfinspector.v1.CRIContainer
-	61, // 34: bpfinspector.v1.CRIPod.network:type_name -> bpfinspector.v1.PodNetwork
-	52, // 35: bpfinspector.v1.PodNetwork.devices:type_name -> bpfinspector.v1.NetDevice
-	29, // 36: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry.value:type_name -> bpfinspector.v1.ProcessResources
-	1,  // 37: bpfinspector.v1.BpfInspector.ListMaps:input_type -> bpfinspector.v1.ListMapsRequest
-	4,  // 38: bpfinspector.v1.BpfInspector.DumpMap:input_type -> bpfinspector.v1.DumpMapRequest
-	8,  // 39: bpfinspector.v1.BpfInspector.ListPrograms:input_type -> bpfinspector.v1.ListProgramsRequest
-	12, // 40: bpfinspector.v1.BpfInspector.DumpProgram:input_type -> bpfinspector.v1.DumpProgramRequest
-	16, // 41: bpfinspector.v1.BpfInspector.ListLinks:input_type -> bpfinspector.v1.ListLinksRequest
-	18, // 42: bpfinspector.v1.BpfInspector.TraceLog:input_type -> bpfinspector.v1.TraceLogRequest
-	20, // 43: bpfinspector.v1.BpfInspector.ResolveInode:input_type -> bpfinspector.v1.ResolveInodeRequest
-	25, // 44: bpfinspector.v1.BpfInspector.DescribeProcess:input_type -> bpfinspector.v1.DescribeProcessRequest
-	27, // 45: bpfinspector.v1.BpfInspector.GetProcessResources:input_type -> bpfinspector.v1.GetProcessResourcesRequest
-	31, // 46: bpfinspector.v1.BpfInspector.DescribeNode:input_type -> bpfinspector.v1.DescribeNodeRequest
-	37, // 47: bpfinspector.v1.BpfInspector.ProbeFeatures:input_type -> bpfinspector.v1.ProbeFeaturesRequest
-	42, // 48: bpfinspector.v1.BpfInspector.CgroupTree:input_type -> bpfinspector.v1.CgroupTreeRequest
-	47, // 49: bpfinspector.v1.BpfInspector.ListTetragonPolicies:input_type -> bpfinspector.v1.ListTetragonPoliciesRequest
-	11, // 50: bpfinspector.v1.BpfInspector.SetStats:input_type -> bpfinspector.v1.SetStatsRequest
-	49, // 51: bpfinspector.v1.BpfInspector.ListNetDevices:input_type -> bpfinspector.v1.ListNetDevicesRequest
-	55, // 52: bpfinspector.v1.BpfInspector.ListCNIConfigs:input_type -> bpfinspector.v1.ListCNIConfigsRequest
-	58, // 53: bpfinspector.v1.BpfInspector.ListCRIPods:input_type -> bpfinspector.v1.ListCRIPodsRequest
-	2,  // 54: bpfinspector.v1.BpfInspector.ListMaps:output_type -> bpfinspector.v1.ListMapsResponse
-	5,  // 55: bpfinspector.v1.BpfInspector.DumpMap:output_type -> bpfinspector.v1.DumpMapResponse
-	9,  // 56: bpfinspector.v1.BpfInspector.ListPrograms:output_type -> bpfinspector.v1.ListProgramsResponse
-	13, // 57: bpfinspector.v1.BpfInspector.DumpProgram:output_type -> bpfinspector.v1.DumpProgramResponse
-	17, // 58: bpfinspector.v1.BpfInspector.ListLinks:output_type -> bpfinspector.v1.ListLinksResponse
-	19, // 59: bpfinspector.v1.BpfInspector.TraceLog:output_type -> bpfinspector.v1.TraceLogEvent
-	24, // 60: bpfinspector.v1.BpfInspector.ResolveInode:output_type -> bpfinspector.v1.ResolveInodeResponse
-	26, // 61: bpfinspector.v1.BpfInspector.DescribeProcess:output_type -> bpfinspector.v1.DescribeProcessResponse
-	28, // 62: bpfinspector.v1.BpfInspector.GetProcessResources:output_type -> bpfinspector.v1.GetProcessResourcesResponse
-	32, // 63: bpfinspector.v1.BpfInspector.DescribeNode:output_type -> bpfinspector.v1.DescribeNodeResponse
-	38, // 64: bpfinspector.v1.BpfInspector.ProbeFeatures:output_type -> bpfinspector.v1.ProbeFeaturesResponse
-	43, // 65: bpfinspector.v1.BpfInspector.CgroupTree:output_type -> bpfinspector.v1.CgroupTreeResponse
-	48, // 66: bpfinspector.v1.BpfInspector.ListTetragonPolicies:output_type -> bpfinspector.v1.ListTetragonPoliciesResponse
-	10, // 67: bpfinspector.v1.BpfInspector.SetStats:output_type -> bpfinspector.v1.StatsState
-	50, // 68: bpfinspector.v1.BpfInspector.ListNetDevices:output_type -> bpfinspector.v1.ListNetDevicesResponse
-	56, // 69: bpfinspector.v1.BpfInspector.ListCNIConfigs:output_type -> bpfinspector.v1.ListCNIConfigsResponse
-	59, // 70: bpfinspector.v1.BpfInspector.ListCRIPods:output_type -> bpfinspector.v1.ListCRIPodsResponse
-	54, // [54:71] is the sub-list for method output_type
-	37, // [37:54] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	66, // 33: bpfinspector.v1.CRIPod.containers:type_name -> bpfinspector.v1.CRIContainer
+	65, // 34: bpfinspector.v1.CRIPod.network:type_name -> bpfinspector.v1.PodNetwork
+	61, // 35: bpfinspector.v1.CRIPod.cni_result:type_name -> bpfinspector.v1.CNIResult
+	62, // 36: bpfinspector.v1.CNIResult.interfaces:type_name -> bpfinspector.v1.CNIInterface
+	64, // 37: bpfinspector.v1.CNIResult.routes:type_name -> bpfinspector.v1.CNIRoute
+	63, // 38: bpfinspector.v1.CNIInterface.ips:type_name -> bpfinspector.v1.CNIIPConfig
+	52, // 39: bpfinspector.v1.PodNetwork.devices:type_name -> bpfinspector.v1.NetDevice
+	29, // 40: bpfinspector.v1.GetProcessResourcesResponse.ResourcesEntry.value:type_name -> bpfinspector.v1.ProcessResources
+	1,  // 41: bpfinspector.v1.BpfInspector.ListMaps:input_type -> bpfinspector.v1.ListMapsRequest
+	4,  // 42: bpfinspector.v1.BpfInspector.DumpMap:input_type -> bpfinspector.v1.DumpMapRequest
+	8,  // 43: bpfinspector.v1.BpfInspector.ListPrograms:input_type -> bpfinspector.v1.ListProgramsRequest
+	12, // 44: bpfinspector.v1.BpfInspector.DumpProgram:input_type -> bpfinspector.v1.DumpProgramRequest
+	16, // 45: bpfinspector.v1.BpfInspector.ListLinks:input_type -> bpfinspector.v1.ListLinksRequest
+	18, // 46: bpfinspector.v1.BpfInspector.TraceLog:input_type -> bpfinspector.v1.TraceLogRequest
+	20, // 47: bpfinspector.v1.BpfInspector.ResolveInode:input_type -> bpfinspector.v1.ResolveInodeRequest
+	25, // 48: bpfinspector.v1.BpfInspector.DescribeProcess:input_type -> bpfinspector.v1.DescribeProcessRequest
+	27, // 49: bpfinspector.v1.BpfInspector.GetProcessResources:input_type -> bpfinspector.v1.GetProcessResourcesRequest
+	31, // 50: bpfinspector.v1.BpfInspector.DescribeNode:input_type -> bpfinspector.v1.DescribeNodeRequest
+	37, // 51: bpfinspector.v1.BpfInspector.ProbeFeatures:input_type -> bpfinspector.v1.ProbeFeaturesRequest
+	42, // 52: bpfinspector.v1.BpfInspector.CgroupTree:input_type -> bpfinspector.v1.CgroupTreeRequest
+	47, // 53: bpfinspector.v1.BpfInspector.ListTetragonPolicies:input_type -> bpfinspector.v1.ListTetragonPoliciesRequest
+	11, // 54: bpfinspector.v1.BpfInspector.SetStats:input_type -> bpfinspector.v1.SetStatsRequest
+	49, // 55: bpfinspector.v1.BpfInspector.ListNetDevices:input_type -> bpfinspector.v1.ListNetDevicesRequest
+	55, // 56: bpfinspector.v1.BpfInspector.ListCNIConfigs:input_type -> bpfinspector.v1.ListCNIConfigsRequest
+	58, // 57: bpfinspector.v1.BpfInspector.ListCRIPods:input_type -> bpfinspector.v1.ListCRIPodsRequest
+	2,  // 58: bpfinspector.v1.BpfInspector.ListMaps:output_type -> bpfinspector.v1.ListMapsResponse
+	5,  // 59: bpfinspector.v1.BpfInspector.DumpMap:output_type -> bpfinspector.v1.DumpMapResponse
+	9,  // 60: bpfinspector.v1.BpfInspector.ListPrograms:output_type -> bpfinspector.v1.ListProgramsResponse
+	13, // 61: bpfinspector.v1.BpfInspector.DumpProgram:output_type -> bpfinspector.v1.DumpProgramResponse
+	17, // 62: bpfinspector.v1.BpfInspector.ListLinks:output_type -> bpfinspector.v1.ListLinksResponse
+	19, // 63: bpfinspector.v1.BpfInspector.TraceLog:output_type -> bpfinspector.v1.TraceLogEvent
+	24, // 64: bpfinspector.v1.BpfInspector.ResolveInode:output_type -> bpfinspector.v1.ResolveInodeResponse
+	26, // 65: bpfinspector.v1.BpfInspector.DescribeProcess:output_type -> bpfinspector.v1.DescribeProcessResponse
+	28, // 66: bpfinspector.v1.BpfInspector.GetProcessResources:output_type -> bpfinspector.v1.GetProcessResourcesResponse
+	32, // 67: bpfinspector.v1.BpfInspector.DescribeNode:output_type -> bpfinspector.v1.DescribeNodeResponse
+	38, // 68: bpfinspector.v1.BpfInspector.ProbeFeatures:output_type -> bpfinspector.v1.ProbeFeaturesResponse
+	43, // 69: bpfinspector.v1.BpfInspector.CgroupTree:output_type -> bpfinspector.v1.CgroupTreeResponse
+	48, // 70: bpfinspector.v1.BpfInspector.ListTetragonPolicies:output_type -> bpfinspector.v1.ListTetragonPoliciesResponse
+	10, // 71: bpfinspector.v1.BpfInspector.SetStats:output_type -> bpfinspector.v1.StatsState
+	50, // 72: bpfinspector.v1.BpfInspector.ListNetDevices:output_type -> bpfinspector.v1.ListNetDevicesResponse
+	56, // 73: bpfinspector.v1.BpfInspector.ListCNIConfigs:output_type -> bpfinspector.v1.ListCNIConfigsResponse
+	59, // 74: bpfinspector.v1.BpfInspector.ListCRIPods:output_type -> bpfinspector.v1.ListCRIPodsResponse
+	58, // [58:75] is the sub-list for method output_type
+	41, // [41:58] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_proto_bpfinspector_proto_init() }
@@ -5529,7 +5835,7 @@ func file_proto_bpfinspector_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_bpfinspector_proto_rawDesc), len(file_proto_bpfinspector_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   64,
+			NumMessages:   68,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

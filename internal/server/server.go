@@ -594,6 +594,24 @@ func (s *Server) ListCRIPods(ctx context.Context, _ *pb.ListCRIPodsRequest) (*pb
 			CreatedAtUnixNano: p.CreatedAt,
 			RuntimeHandler:    p.Runtime,
 		}
+		if c := p.CNIResult; c != nil {
+			pod.CniResult = &pb.CNIResult{
+				Nameservers: c.Nameservers,
+				Search:      c.Search,
+				Domain:      c.Domain,
+				Error:       c.Err,
+			}
+			for _, iface := range c.Interfaces {
+				pi := &pb.CNIInterface{Name: iface.Name, Mac: iface.Mac, Sandbox: iface.Sandbox}
+				for _, ip := range iface.IPs {
+					pi.Ips = append(pi.Ips, &pb.CNIIPConfig{Ip: ip.IP, Gateway: ip.Gateway})
+				}
+				pod.CniResult.Interfaces = append(pod.CniResult.Interfaces, pi)
+			}
+			for _, r := range c.Routes {
+				pod.CniResult.Routes = append(pod.CniResult.Routes, &pb.CNIRoute{Dst: r.Dst, Gw: r.GW})
+			}
+		}
 		if n := p.Network; n != nil {
 			pod.Network = &pb.PodNetwork{
 				NetnsInode:  n.NetNS,

@@ -765,6 +765,44 @@ message CRIPod {
   // The pod sandbox's network namespace and its interfaces. Unset when no
   // process of the pod is running, so there is no namespace to enter.
   PodNetwork network = 9;
+  // What the CNI plugins reported when the runtime set the sandbox up, from
+  // the runtime's verbose PodSandboxStatus (crictl inspectp's cniResult).
+  // Only containerd reports it; unset for other runtimes, for a pod that is
+  // not Ready, and for one on the node's network, where CNI does not run.
+  CNIResult cni_result = 10;
+}
+
+// CNIResult is containerd's record of the CNI chain's result: every
+// interface a plugin said it made, in the pod or on the node, and the routes
+// and DNS it handed back.
+message CNIResult {
+  repeated CNIInterface interfaces = 1; // the pod's first, then the node's, each by name
+  repeated CNIRoute routes = 2;
+  repeated string nameservers = 3;
+  repeated string search = 4;
+  string domain = 5;
+  string error = 6;            // why the status could not be asked or read
+}
+
+message CNIInterface {
+  string name = 1;             // "eth0", "cni0", "veth1a2b3c4d"
+  string mac = 2;
+  // The network namespace path it was made in, e.g. /var/run/netns/cni-...;
+  // empty for an interface on the node.
+  string sandbox = 3;
+  repeated CNIIPConfig ips = 4;
+}
+
+message CNIIPConfig {
+  string ip = 1;               // bare, without the prefix length
+  string gateway = 2;
+}
+
+// CNIRoute is a route a plugin put in the pod. The rest of a CNI route - mtu,
+// advmss, priority, table, scope - is left out.
+message CNIRoute {
+  string dst = 1;              // "10.244.0.0/16"
+  string gw = 2;               // empty for a route out the interface
 }
 
 // PodNetwork is a pod's network namespace as `ip -d link show` sees it from
