@@ -32,7 +32,7 @@ func TestCRIPageNestsContainers(t *testing.T) {
 		`<span class="muted">Exited</span>`,
 		`<td>Running</td>`,
 		`<code title="sha256:0123456789abcdef">0123456789abc</code>`,
-		`<span class="hinted" title="sha256:0123456789abcdef">nginx:1.27</span>`,
+		`<span class="hinted" title="nginx:1.27&#10;sha256:0123456789abcdef">nginx:1.27</span>`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected the page to contain %q\n%s", want, out)
@@ -127,6 +127,23 @@ func TestCNIGateways(t *testing.T) {
 	} {
 		if got := cniGateways(tc.ips); !slices.Equal(got, tc.want) {
 			t.Errorf("cniGateways(%v) = %q, want %q", tc.ips, got, tc.want)
+		}
+	}
+}
+
+func TestShortImage(t *testing.T) {
+	for in, want := range map[string]string{
+		"nginx:1.27":                   "nginx:1.27",
+		"docker.io/library/nginx:1.27": "library/nginx:1.27",
+		"quay.io/cilium/cilium:v1.16.1@sha256:0123456789abcdef":                             "cilium/cilium:v1.16.1",
+		"602401143452.dkr.ecr.eu-central-1.amazonaws.com/eks/kube-proxy:v1.30.0-eksbuild.3": "eks/kube-proxy:v1.30.0-eksbuild.3",
+		"localhost:5000/app:dev":          "app:dev",
+		"localhost/app":                   "app",
+		"bitnami/redis:7":                 "bitnami/redis:7",
+		"registry.k8s.io/pause@sha256:ab": "pause",
+	} {
+		if got := shortImage(in); got != want {
+			t.Errorf("shortImage(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

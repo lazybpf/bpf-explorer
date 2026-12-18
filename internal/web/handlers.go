@@ -55,7 +55,7 @@ func New(disc discovery.Discoverer, hiddenLoaders map[uint32]bool, tetragonAddre
 		"bytesIEC":      bytesIEC, "cpuTime": cpuTime, "cpuLimit": cpuLimit, "workingSet": workingSet, "processCPU": processCPU,
 		"statsOn": statsOn, "statsLocked": statsLocked, "statsBy": statsBy, "statsOffIn": statsOffIn,
 		"runTime": runTime, "avgRun": avgRun, "cpuPercent": cpuPercent,
-		"shortID": shortID, "podNetOpens": podNetOpens, "podIPs": podIPs, "cniGateways": cniGateways,
+		"shortID": shortID, "shortImage": shortImage, "podNetOpens": podNetOpens, "podIPs": podIPs, "cniGateways": cniGateways,
 		// Exposed as a func so every page gets it without threading it through
 		// each handler's pageData.
 		"version": version.String,

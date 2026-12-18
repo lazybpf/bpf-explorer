@@ -26,7 +26,7 @@
     <th>Created</th>
     <th title="Pod IPs, IPv4 first">IP</th>
     <th>ID</th>
-    <th title="Image the container runs. Hover for its ID.">Image</th>
+    <th title="Image the container runs, without its registry. Hover for all of it and its ID.">Image</th>
     <th title="Runtime handler the pod runs under">Runtime</th>
   </tr></thead>
   <tbody>
@@ -118,7 +118,7 @@
       <td>{{with loadedAt .CreatedAtUnixNano}}<span title="{{.At}}">{{.Ago}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
       <td></td>
       <td><code title="{{.Id}}">{{shortID .Id}}</code></td>
-      <td>{{with .Image}}<span class="hinted" title="{{$c.ImageRef}}">{{.}}</span>{{else}}<code title="{{.ImageRef}}">{{shortID .ImageRef}}</code>{{end}}</td>
+      <td>{{with .Image}}<span class="hinted" title="{{.}}&#10;{{$c.ImageRef}}">{{shortImage .}}</span>{{else}}<code title="{{.ImageRef}}">{{shortID .ImageRef}}</code>{{end}}</td>
       <td></td>
     </tr>
     {{end}}

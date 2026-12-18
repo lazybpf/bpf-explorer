@@ -112,6 +112,22 @@ func cniGateways(ips []*pb.CNIIPConfig) []string {
 	return out
 }
 
+// shortImage is an image name without its registry and digest: the repository
+// path and tag, e.g. "eks/kube-proxy:v1.30.0" for
+// "602401143452.dkr.ecr.eu-central-1.amazonaws.com/eks/kube-proxy:v1.30.0".
+// The first path component is the registry when it holds a dot or a port, or
+// is localhost, the way image references are parsed.
+func shortImage(image string) string {
+	if i := strings.IndexByte(image, '@'); i >= 0 {
+		image = image[:i]
+	}
+	if host, rest, ok := strings.Cut(image, "/"); ok &&
+		(strings.ContainsAny(host, ".:") || host == "localhost") {
+		image = rest
+	}
+	return image
+}
+
 // shortID cuts a pod, container or image ID to the 13 characters crictl
 // prints. An image ID loses its "sha256:" first, as crictl's does.
 func shortID(id string) string {
