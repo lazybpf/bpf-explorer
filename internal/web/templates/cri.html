@@ -7,6 +7,7 @@
 {{with .CRI}}
 {{with .Note}}<p class="warn">{{.}}</p>{{end}}
 {{with .Error}}<p class="err">{{.}}</p>{{end}}
+{{with .NetworkNote}}<p class="warn">{{.}}</p>{{end}}
 {{if .Endpoint}}
 <p class="muted">
   {{with .RuntimeName}}{{.}} {{$.CRI.RuntimeVersion}} at {{end}}{{.Endpoint}}
@@ -30,7 +31,7 @@
   <tbody>
   {{range .Pods}}
     <tr>
-      <td>{{with .Name}}<span class="name">{{.}}</span>{{else}}<span class="muted" title="The runtime did not list this pod">unknown pod</span>{{end}}</td>
+      <td>{{if podNetOpens .Network}}<details class="cfg"><summary title="Show the pod's network interfaces">{{template "criname" .}}</summary></details>{{else}}{{template "criname" .}}{{end}}{{if and .Network .Network.HostNetwork}} <span class="muted" title="Uses the node's network interfaces">host network</span>{{end}}</td>
       <td>{{with .Namespace}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{if eq .State "Ready"}}{{.State}}{{else}}<span class="muted">{{with .State}}{{.}}{{else}}-{{end}}</span>{{end}}</td>
       <td>{{.Attempt}}</td>
@@ -39,6 +40,43 @@
       <td><span class="muted">-</span></td>
       <td>{{with .RuntimeHandler}}{{.}}{{else}}<span class="muted">(default)</span>{{end}}</td>
     </tr>
+    {{if podNetOpens .Network}}
+    {{/* Shown while the pod's name is open; see tr.cfg-content. */}}
+    <tr class="cfg-content"><td colspan="8">{{with .Network}}
+      <p class="muted">netns {{.NetnsInode}}{{with .NetnsName}} {{.}}{{end}} &middot; pid <a href="/nodes/{{$.Node}}/utils/pid?pid={{.Pid}}" title="Describe this process">{{.Pid}}</a></p>
+      {{with .Error}}<p class="err">{{.}}</p>{{end}}
+      {{with .Devices}}
+      <table>
+        <thead><tr>
+          <th title="Interface index in the pod">#</th>
+          <th title="@ifN is the peer's index on the node">Name</th>
+          <th title="Device type. A dash for a physical device.">Kind</th>
+          <th>State</th>
+          <th>MTU</th>
+          <th>Address</th>
+          <th title="IP addresses, IPv4 first">IP</th>
+          <th title="The other end of the pair, on the node. Click to find it there.">Node end</th>
+          <th title="XDP program attached to this interface, and its mode">XDP</th>
+        </tr></thead>
+        <tbody>
+        {{range .}}
+          <tr>
+            <td>{{.Ifindex}}</td>
+            <td><span class="name">{{.Name}}</span>{{with .Link}}<span class="muted">@{{.}}</span>{{end}}</td>
+            <td>{{with .Kind}}{{.}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{.Operstate}}</td>
+            <td>{{.Mtu}}</td>
+            <td><span class="muted">{{.LinkType}}</span> {{.Address}}</td>
+            <td>{{range $i, $a := .Addrs}}{{if $i}} {{end}}{{$a}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{with .Peer}}<a href="/nodes/{{$.Node}}/utils/net#dev-{{.Ifindex}}" title="Show it on the net page">{{.Name}}</a>{{with .Master}} <span class="muted">on {{.}}</span>{{end}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>{{range .Xdp}}<a href="/nodes/{{$.Node}}/programs/{{.ProgId}}" target="_blank" rel="noopener" title="Open the program (new tab)">{{.ProgId}}</a> <span class="muted">{{.Mode}}</span> {{else}}<span class="muted">-</span>{{end}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{end}}
+    {{end}}</td></tr>
+    {{end}}
     {{range $c := .Containers}}
     <tr>
       <td>&nbsp;&nbsp;<span class="muted">&#9492;</span> {{.Name}}</td>
@@ -60,3 +98,6 @@
 {{end}}
 {{end}}
 {{end}}
+
+{{define "criname"}}{{with .Name}}<span class="name">{{.}}</span>{{else}}<span class="muted" title="The runtime did not list this pod">unknown pod</span>{{end}}{{end}}
+

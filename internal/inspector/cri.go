@@ -33,6 +33,7 @@ type CRIPods struct {
 	Pods           []CRIPod
 	Note           string
 	Err            string // why no runtime answered
+	NetworkNote    string // why no pod's network could be read
 }
 
 // CRIPod is one pod sandbox and its containers.
@@ -45,6 +46,7 @@ type CRIPod struct {
 	CreatedAt  int64  // unix nanoseconds
 	Runtime    string // the runtime handler, e.g. "runc"; empty for the default
 	Containers []CRIContainer
+	Network    *PodNetwork // nil when no process of the pod is running
 }
 
 // CRIContainer is one container in a pod.
@@ -115,6 +117,7 @@ func listCRIPods(ctx context.Context, procRoot, root string) CRIPods {
 		return out
 	}
 	out.Pods = groupCRIPods(sandboxes.GetItems(), containers.GetContainers())
+	out.NetworkNote = attachPodNetworks(procRoot, out.Pods)
 	return out
 }
 

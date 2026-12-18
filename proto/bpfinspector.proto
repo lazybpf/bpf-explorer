@@ -699,6 +699,7 @@ message NetPeer {
   // The namespace's name in the node's /run/netns (`ip netns list`): a pod's
   // is cni-<uuid>. Empty when it has none.
   string netns_name = 10;
+  string master = 11;          // the bridge or bond this end is enslaved to
 }
 
 // XdpAttachment is the XDP program in one mode. A device has more than one
@@ -749,6 +750,7 @@ message ListCRIPodsResponse {
   repeated CRIPod pods = 4;    // newest first
   string note = 5;             // set when the agent looked in its own root, not pid 1's
   string error = 6;            // why no runtime answered
+  string network_note = 7;     // why no pod's network could be read
 }
 
 message CRIPod {
@@ -760,6 +762,27 @@ message CRIPod {
   int64 created_at_unix_nano = 6;
   string runtime_handler = 7;  // empty for the runtime's default
   repeated CRIContainer containers = 8;
+  // The pod sandbox's network namespace and its interfaces. Unset when no
+  // process of the pod is running, so there is no namespace to enter.
+  PodNetwork network = 9;
+}
+
+// PodNetwork is a pod's network namespace as `ip -d link show` sees it from
+// inside: the agent finds a process of the pod by the sandbox or container ID
+// in its cgroup path, and enters that process's namespace. It is what the CNI
+// plugins left behind when the runtime set the sandbox up.
+message PodNetwork {
+  uint64 netns_inode = 1;
+  // The namespace's name in the node's /run/netns, cni-<uuid> for most
+  // runtimes; empty when it has none.
+  string netns_name = 2;
+  uint32 pid = 3;              // the process whose namespace was entered
+  // The pod shares the node's namespace (hostNetwork); devices is empty.
+  bool host_network = 4;
+  // In the pod's namespace. A veth's peer is its end on the node, when that
+  // is in the node's namespace.
+  repeated NetDevice devices = 5;
+  string error = 6;            // why the namespace could not be read
 }
 
 message CRIContainer {

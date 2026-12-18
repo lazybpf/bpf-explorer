@@ -265,6 +265,10 @@
   tbody tr:has(details.cfg[open]) + tr.cfg-content { display: table-row; }
   tbody tr.cfg-content:hover { background: none; box-shadow: none; }
   tr.cfg-content pre { margin: .2rem 0; }
+  /* A pod's interfaces on the cri page are a table in such a row. Its header
+     must not stick over the page's own. */
+  tr.cfg-content table { margin: .2rem 0; }
+  .scroll.fill tr.cfg-content thead th { position: static; }
   /* One record read down instead of across: field names in the left column,
      values in the right. Not wrapped in .scroll - there is no third column to
      push anything sideways. */

@@ -71,7 +71,7 @@ func resolvePeers(procRoot string, devs []NetDevice, hostNS uint64) string {
 					owner.Pod, owner.PodNamespace, owner.PodUID = podOf(procDir, nodeRoot)
 				}
 				peer := *owner
-				peer.Name, peer.Index, peer.Addrs = p.Name, p.Index, p.Addrs
+				peer.Name, peer.Index, peer.Addrs, peer.Master = p.Name, p.Index, p.Addrs, p.Master
 				h.Peer = &peer
 				break
 			}

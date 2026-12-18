@@ -503,43 +503,49 @@ func (s *Server) ListNetDevices(_ context.Context, _ *pb.ListNetDevicesRequest) 
 		})
 	}
 	for _, d := range nd.Devices {
-		dev := &pb.NetDevice{
-			Ifindex:   d.Index,
-			Name:      d.Name,
-			Link:      d.Link,
-			LinkIndex: d.LinkIndex,
-			Flags:     d.Flags,
-			Mtu:       d.MTU,
-			Qdisc:     d.Qdisc,
-			Master:    d.Master,
-			Operstate: d.OperState,
-			LinkType:  d.LinkType,
-			Address:   d.Address,
-			Kind:      d.Kind,
-			Addrs:     d.Addrs,
-			VxlanId:   d.VXLANID,
-			VxlanDev:  d.VXLANDev,
-		}
-		if p := d.Peer; p != nil {
-			dev.Peer = &pb.NetPeer{
-				Name:         p.Name,
-				Ifindex:      p.Index,
-				Addrs:        p.Addrs,
-				NetnsInode:   p.NetNS,
-				NetnsName:    p.NetNSName,
-				Pid:          p.PID,
-				Comm:         p.Comm,
-				Pod:          p.Pod,
-				PodNamespace: p.PodNamespace,
-				PodUid:       p.PodUID,
-			}
-		}
-		for _, x := range d.XDP {
-			dev.Xdp = append(dev.Xdp, &pb.XdpAttachment{Mode: x.Mode, ProgId: x.ProgID})
-		}
-		resp.Devices = append(resp.Devices, dev)
+		resp.Devices = append(resp.Devices, netDeviceProto(d))
 	}
 	return resp, nil
+}
+
+// netDeviceProto is a device as the net and cri pages are sent it.
+func netDeviceProto(d inspector.NetDevice) *pb.NetDevice {
+	dev := &pb.NetDevice{
+		Ifindex:   d.Index,
+		Name:      d.Name,
+		Link:      d.Link,
+		LinkIndex: d.LinkIndex,
+		Flags:     d.Flags,
+		Mtu:       d.MTU,
+		Qdisc:     d.Qdisc,
+		Master:    d.Master,
+		Operstate: d.OperState,
+		LinkType:  d.LinkType,
+		Address:   d.Address,
+		Kind:      d.Kind,
+		Addrs:     d.Addrs,
+		VxlanId:   d.VXLANID,
+		VxlanDev:  d.VXLANDev,
+	}
+	if p := d.Peer; p != nil {
+		dev.Peer = &pb.NetPeer{
+			Name:         p.Name,
+			Ifindex:      p.Index,
+			Addrs:        p.Addrs,
+			NetnsInode:   p.NetNS,
+			NetnsName:    p.NetNSName,
+			Pid:          p.PID,
+			Comm:         p.Comm,
+			Pod:          p.Pod,
+			PodNamespace: p.PodNamespace,
+			PodUid:       p.PodUID,
+			Master:       p.Master,
+		}
+	}
+	for _, x := range d.XDP {
+		dev.Xdp = append(dev.Xdp, &pb.XdpAttachment{Mode: x.Mode, ProgId: x.ProgID})
+	}
+	return dev
 }
 
 // ListCNIConfigs reports the node's CNI configs and, for the plugins the agent
@@ -576,6 +582,7 @@ func (s *Server) ListCRIPods(ctx context.Context, _ *pb.ListCRIPodsRequest) (*pb
 		RuntimeVersion: c.RuntimeVersion,
 		Note:           c.Note,
 		Error:          c.Err,
+		NetworkNote:    c.NetworkNote,
 	}
 	for _, p := range c.Pods {
 		pod := &pb.CRIPod{
@@ -586,6 +593,18 @@ func (s *Server) ListCRIPods(ctx context.Context, _ *pb.ListCRIPodsRequest) (*pb
 			State:             p.State,
 			CreatedAtUnixNano: p.CreatedAt,
 			RuntimeHandler:    p.Runtime,
+		}
+		if n := p.Network; n != nil {
+			pod.Network = &pb.PodNetwork{
+				NetnsInode:  n.NetNS,
+				NetnsName:   n.NetNSName,
+				Pid:         n.PID,
+				HostNetwork: n.HostNetwork,
+				Error:       n.Err,
+			}
+			for _, d := range n.Devices {
+				pod.Network.Devices = append(pod.Network.Devices, netDeviceProto(d))
+			}
 		}
 		for _, ct := range p.Containers {
 			pod.Containers = append(pod.Containers, &pb.CRIContainer{

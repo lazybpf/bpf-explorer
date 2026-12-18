@@ -76,6 +76,7 @@ type NetPeer struct {
 	Pod          string
 	PodNamespace string
 	PodUID       string
+	Master       string // the bridge or bond this end is enslaved to
 }
 
 // XDPAttachment is one XDP program on a device. A device has one per mode, and

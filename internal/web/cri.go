@@ -56,6 +56,13 @@ func newCRIView(res *pb.ListCRIPodsResponse) *criView {
 	return v
 }
 
+// podNetOpens reports whether a pod's row opens onto its network: there are
+// interfaces to list, or a reason there are none. A pod on the node's network
+// says so on its row instead.
+func podNetOpens(n *pb.PodNetwork) bool {
+	return n != nil && !n.GetHostNetwork() && (len(n.GetDevices()) > 0 || n.GetError() != "")
+}
+
 // shortID cuts a pod, container or image ID to the 13 characters crictl
 // prints. An image ID loses its "sha256:" first, as crictl's does.
 func shortID(id string) string {

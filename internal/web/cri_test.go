@@ -54,3 +54,40 @@ func TestCRIPageNoRuntime(t *testing.T) {
 		t.Error("expected no table without a runtime")
 	}
 }
+
+// TestCRIPageShowsPodNetwork checks that a pod's name opens onto its
+// interfaces, each with its node end linked to the net page, and that a pod
+// on the node's network says so instead of opening.
+func TestCRIPageShowsPodNetwork(t *testing.T) {
+	res := &pb.ListCRIPodsResponse{
+		Endpoint: "unix:///run/containerd/containerd.sock",
+		Pods: []*pb.CRIPod{
+			{Id: "s1", Name: "web-1", Namespace: "default", State: "Ready",
+				Network: &pb.PodNetwork{NetnsInode: 4026532301, NetnsName: "cni-1a2b", Pid: 4242,
+					Devices: []*pb.NetDevice{
+						{Ifindex: 1, Name: "lo", Operstate: "UNKNOWN", LinkType: "loopback", Addrs: []string{"127.0.0.1/8"}},
+						{Ifindex: 2, Name: "eth0", Link: "if9", Kind: "veth", Operstate: "UP", Mtu: 1450,
+							LinkType: "ether", Address: "aa:bb:cc:dd:ee:ff", Addrs: []string{"10.244.0.5/24"},
+							Peer: &pb.NetPeer{Name: "veth1a2b", Ifindex: 9, Master: "cni0"}},
+					}}},
+			{Id: "s2", Name: "kube-proxy-x", Namespace: "kube-system", State: "Ready",
+				Network: &pb.PodNetwork{NetnsInode: 4026531840, Pid: 900, HostNetwork: true}},
+		},
+	}
+	out := renderUtil(t, "cri", pageData{Node: "node-a", Tab: "utils", Util: "cri", CRI: newCRIView(res)})
+	for _, want := range []string{
+		`<details class="cfg"><summary title="Show the pod's network interfaces"><span class="name">web-1</span></summary></details>`,
+		`netns 4026532301 cni-1a2b &middot; pid <a href="/nodes/node-a/utils/pid?pid=4242"`,
+		`<span class="name">eth0</span><span class="muted">@if9</span>`,
+		`<td>10.244.0.5/24</td>`,
+		`<a href="/nodes/node-a/utils/net#dev-9" title="Show it on the net page">veth1a2b</a> <span class="muted">on cni0</span>`,
+		`<span class="name">kube-proxy-x</span> <span class="muted" title="Uses the node's network interfaces">host network</span>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected the page to contain %q\n%s", want, out)
+		}
+	}
+	if n := strings.Count(out, `<tr class="cfg-content">`); n != 1 {
+		t.Errorf("expected one pod to open onto its network, got %d", n)
+	}
+}
