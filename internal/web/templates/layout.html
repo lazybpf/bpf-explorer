@@ -13,12 +13,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
 <!-- The theme is set before the stylesheet is read, so a light-theme page is
-     never drawn dark first. The choice lives in this browser only; dark unless
-     the switch in the header was used. -->
+     never drawn dark first. The switch in the header wins, and its choice lives
+     in this browser only; until it is used, the theme follows the OS. -->
 <script>
-try {
-  if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';
-} catch {}
+(() => {
+  let saved = null;
+  try { saved = localStorage.getItem('theme'); } catch {}
+  const light = saved ? saved === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
+  if (light) document.documentElement.dataset.theme = 'light';
+})();
 </script>
 <style>
   /* ── palette ─────────────────────────────────────────────────────────────
@@ -667,18 +670,29 @@ try {
 </main>
 <script>
 // The theme switch, the same on/off switch as the pages' own. Hidden without
-// JS, since there is nothing it could do. Pages that draw with the palette
-// themselves - the mermaid diagrams - listen for themechange and redraw.
+// JS, since there is nothing it could do. Until it is used the page follows the
+// OS, also when the OS changes under an open page; once used, its choice is
+// kept. Pages that draw with the palette themselves - the mermaid diagrams -
+// listen for themechange and redraw.
 (() => {
   const box = document.getElementById('theme');
   const toggle = box.querySelector('input');
   const root = document.documentElement;
+  const apply = (light) => {
+    if (light) root.dataset.theme = 'light'; else delete root.dataset.theme;
+    toggle.checked = light;
+    document.dispatchEvent(new Event('themechange'));
+  };
   toggle.checked = root.dataset.theme === 'light';
   box.hidden = false;
   toggle.addEventListener('change', () => {
-    if (toggle.checked) root.dataset.theme = 'light'; else delete root.dataset.theme;
     try { localStorage.setItem('theme', toggle.checked ? 'light' : 'dark'); } catch {}
-    document.dispatchEvent(new Event('themechange'));
+    apply(toggle.checked);
+  });
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem('theme'); } catch {}
+    if (!saved) apply(e.matches);
   });
 })();
 

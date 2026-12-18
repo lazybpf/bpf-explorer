@@ -61,11 +61,13 @@ func TestThemeSwitch(t *testing.T) {
 	}
 
 	// Set after the stylesheet, the page would be drawn dark first and then
-	// flash to light on every navigation.
-	choose := strings.Index(out, "localStorage.getItem('theme')")
+	// flash to light on every navigation. The saved choice and the OS setting
+	// are both read there.
 	style := strings.Index(out, "<style>")
-	if choose < 0 || choose > style {
-		t.Errorf("theme must be chosen before the stylesheet (script %d, style %d)", choose, style)
+	for _, read := range []string{"localStorage.getItem('theme')", "matchMedia('(prefers-color-scheme: light)')"} {
+		if at := strings.Index(out, read); at < 0 || at > style {
+			t.Errorf("theme must be chosen before the stylesheet: %s at %d, style at %d", read, at, style)
+		}
 	}
 	if !strings.Contains(out, `<div class="controls" id="theme" hidden>`) {
 		t.Errorf("theme switch missing from the header\n%s", out)
